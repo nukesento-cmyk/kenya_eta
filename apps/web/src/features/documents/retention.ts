@@ -1,0 +1,118 @@
+import { and, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { auditLogs, caseEvents, cases, documents } from "@etahelp/db";
+import { db } from "@/lib/db";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export interface RetentionPolicy {
+  /** Days after a case is completed or cancelled. */
+  closedDays: number;
+  /** Days without activity before an unpaid draft counts as abandoned. */
+  abandonedDays: number;
+  /** Cases handled per run, to keep each run short. */
+  batchSize: number;
+}
+
+export function retentionPolicyFromEnv(): RetentionPolicy {
+  const num = (v: string | undefined, d: number) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n > 0 ? n : d;
+  };
+  return {
+    closedDays: num(process.env.DOCUMENT_RETENTION_DAYS, 30),
+    abandonedDays: num(process.env.ABANDONED_CASE_RETENTION_DAYS, 90),
+    batchSize: 100,
+  };
+}
+
+/**
+ * Data minimisation: once a case no longer needs them, delete its uploaded
+ * documents (storage objects + metadata) and clear its questionnaire answers.
+ *
+ * Kept: the case shell, timeline, orders, payments and refunds — financial
+ * records must be retained for tax and dispute purposes.
+ *
+ * Safe to run repeatedly; already-purged cases are skipped.
+ */
+export async function purgeExpiredCaseData(
+  policy: RetentionPolicy,
+  now = new Date(),
+) {
+  const closedCutoff = new Date(now.getTime() - policy.closedDays * DAY_MS);
+  const abandonedCutoff = new Date(now.getTime() - policy.abandonedDays * DAY_MS);
+
+  const due = await db
+    .select({ id: cases.id, status: cases.status })
+    .from(cases)
+    .where(
+      and(
+        isNull(cases.deletedAt),
+        or(
+          and(
+            inArray(cases.status, ["completed", "cancelled"]),
+            lt(cases.updatedAt, closedCutoff),
+          ),
+          and(
+            inArray(cases.status, ["draft", "awaiting_payment"]),
+            lt(cases.updatedAt, abandonedCutoff),
+          ),
+        ),
+        // Still holds personal data.
+        or(
+          sql`${cases.answers} <> '{}'::jsonb`,
+          sql`exists (select 1 from ${documents} d where d.case_id = ${cases.id} and d.deleted_at is null)`,
+        ),
+      ),
+    )
+    .limit(policy.batchSize);
+
+  const storage = createSupabaseAdminClient().storage.from("documents");
+  const result = { cases: 0, documents: 0, failed: [] as string[] };
+
+  for (const c of due) {
+    const docs = await db
+      .select({ id: documents.id, storageKey: documents.storageKey })
+      .from(documents)
+      .where(and(eq(documents.caseId, c.id), isNull(documents.deletedAt)));
+
+    // Delete the files first. If that fails, leave the rows untouched so the
+    // next run tries again, rather than losing track of stored files.
+    if (docs.length > 0) {
+      const { error } = await storage.remove(docs.map((d) => d.storageKey));
+      if (error) {
+        console.error(`[retention] storage delete failed for case ${c.id}:`, error.message);
+        result.failed.push(c.id);
+        continue;
+      }
+    }
+
+    const reason = c.status === "completed" || c.status === "cancelled" ? "case_closed" : "abandoned";
+    await db.transaction(async (tx) => {
+      if (docs.length > 0) {
+        await tx
+          .update(documents)
+          .set({ status: "deleted", deletedAt: now, originalName: "[deleted]" })
+          .where(inArray(documents.id, docs.map((d) => d.id)));
+      }
+      // updatedAt is left alone: this isn't activity on the case.
+      await tx.update(cases).set({ answers: {} }).where(eq(cases.id, c.id));
+      await tx.insert(caseEvents).values({
+        caseId: c.id,
+        eventType: "personal_data_purged",
+        metadata: { reason, documents: docs.length },
+      });
+      await tx.insert(auditLogs).values({
+        action: "retention.purge",
+        targetType: "case",
+        targetId: c.id,
+        metadata: { reason, documents: docs.length, policy },
+      });
+    });
+
+    result.cases += 1;
+    result.documents += docs.length;
+  }
+
+  return result;
+}

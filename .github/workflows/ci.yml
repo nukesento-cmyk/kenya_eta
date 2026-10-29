@@ -1,0 +1,108 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# The Python service (apps/app) is still a placeholder; add a job for it when
+# it has code and tests.
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    outputs:
+      web: ${{ steps.filter.outputs.web }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          filters: |
+            web:
+              - 'apps/web/**'
+              - 'packages/**'
+              - 'supabase/**'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - 'package.json'
+              - 'turbo.json'
+              - '.github/workflows/ci.yml'
+
+  checks:
+    name: Typecheck, unit tests, build
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 9 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm --filter web build
+
+  e2e:
+    name: End-to-end (traveler journey)
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CI: "true"
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+      # Repository secret holding a Paystack TEST key (sk_test_…). The payment
+      # step needs it to reach Paystack's test checkout.
+      PAYSTACK_SECRET_KEY: ${{ secrets.PAYSTACK_TEST_SECRET_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 9 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+
+      - name: Require a Paystack test key
+        run: |
+          case "$PAYSTACK_SECRET_KEY" in
+            sk_test_*) echo "Paystack test key present." ;;
+            *) echo "::error::Add a repository secret PAYSTACK_TEST_SECRET_KEY (sk_test_…) — Settings → Secrets and variables → Actions."; exit 1 ;;
+          esac
+
+      - name: Start local Supabase (migrations + storage bucket)
+        run: pnpm exec supabase start -x studio,edge-runtime,logflare,vector,imgproxy
+
+      - name: Write apps/web/.env.local for this run
+        run: |
+          eval "$(pnpm exec supabase status -o env)"
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
+            echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${PUBLISHABLE_KEY:-$ANON_KEY}"
+            echo "SUPABASE_SERVICE_ROLE_KEY=${SERVICE_ROLE_KEY:-$SECRET_KEY}"
+            echo "DATABASE_URL=$DATABASE_URL"
+            echo "NEXT_PUBLIC_SITE_URL=http://localhost:3000"
+            echo "PAYSTACK_SECRET_KEY=$PAYSTACK_SECRET_KEY"
+            echo "CRON_SECRET=ci-only-cron-secret"
+          } > apps/web/.env.local
+
+      - name: Seed brands, services, questionnaire and prices
+        run: pnpm db:seed:all && pnpm --filter @etahelp/db db:check-rls
+
+      - name: Install Chromium
+        run: pnpm --filter web exec playwright install --with-deps chromium
+
+      - name: Run the traveler journey
+        run: pnpm --filter web test:e2e
+
+      - name: Keep screenshots and traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results
+          path: apps/web/test-results/
+          retention-days: 7

@@ -1,0 +1,21 @@
+{
+  "services": {
+    "web": {
+      "root": "apps/web/"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "web"
+      }
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/purge-documents",
+      "schedule": "15 0 * * *"
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+export { PaystackGateway } from "./paystack";
