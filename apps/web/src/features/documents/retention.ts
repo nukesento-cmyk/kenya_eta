@@ -67,52 +67,81 @@ export async function purgeExpiredCaseData(
     )
     .limit(policy.batchSize);
 
-  const storage = createSupabaseAdminClient().storage.from("documents");
   const result = { cases: 0, documents: 0, failed: [] as string[] };
 
   for (const c of due) {
-    const docs = await db
-      .select({ id: documents.id, storageKey: documents.storageKey })
-      .from(documents)
-      .where(and(eq(documents.caseId, c.id), isNull(documents.deletedAt)));
-
-    // Delete the files first. If that fails, leave the rows untouched so the
-    // next run tries again, rather than losing track of stored files.
-    if (docs.length > 0) {
-      const { error } = await storage.remove(docs.map((d) => d.storageKey));
-      if (error) {
-        console.error(`[retention] storage delete failed for case ${c.id}:`, error.message);
-        result.failed.push(c.id);
-        continue;
-      }
+    const reason =
+      c.status === "completed" || c.status === "cancelled" ? "case_closed" : "abandoned";
+    try {
+      const { documents: n } = await purgeCasePersonalData(c.id, reason, {
+        now,
+        auditMetadata: { policy },
+      });
+      result.cases += 1;
+      result.documents += n;
+    } catch (err) {
+      console.error(
+        `[retention] purge failed for case ${c.id}:`,
+        err instanceof Error ? err.message : err,
+      );
+      result.failed.push(c.id);
     }
-
-    const reason = c.status === "completed" || c.status === "cancelled" ? "case_closed" : "abandoned";
-    await db.transaction(async (tx) => {
-      if (docs.length > 0) {
-        await tx
-          .update(documents)
-          .set({ status: "deleted", deletedAt: now, originalName: "[deleted]" })
-          .where(inArray(documents.id, docs.map((d) => d.id)));
-      }
-      // updatedAt is left alone: this isn't activity on the case.
-      await tx.update(cases).set({ answers: {} }).where(eq(cases.id, c.id));
-      await tx.insert(caseEvents).values({
-        caseId: c.id,
-        eventType: "personal_data_purged",
-        metadata: { reason, documents: docs.length },
-      });
-      await tx.insert(auditLogs).values({
-        action: "retention.purge",
-        targetType: "case",
-        targetId: c.id,
-        metadata: { reason, documents: docs.length, policy },
-      });
-    });
-
-    result.cases += 1;
-    result.documents += docs.length;
   }
 
   return result;
+}
+
+export class PurgeError extends Error {}
+
+/**
+ * Deletes one case's personal data: its uploaded files (storage + metadata)
+ * and its questionnaire answers. Keeps the case shell, timeline, orders and
+ * payments. Used by the retention job and by account deletion.
+ *
+ * Files are deleted first; if that fails nothing is marked deleted and a
+ * PurgeError is thrown, so a retry finds everything still tracked.
+ */
+export async function purgeCasePersonalData(
+  caseId: string,
+  reason: "case_closed" | "abandoned" | "account_deleted",
+  opts: { now?: Date; actorUserId?: string; auditMetadata?: Record<string, unknown> } = {},
+) {
+  const now = opts.now ?? new Date();
+  const docs = await db
+    .select({ id: documents.id, storageKey: documents.storageKey })
+    .from(documents)
+    .where(and(eq(documents.caseId, caseId), isNull(documents.deletedAt)));
+
+  if (docs.length > 0) {
+    const { error } = await createSupabaseAdminClient()
+      .storage.from("documents")
+      .remove(docs.map((d) => d.storageKey));
+    if (error) throw new PurgeError(`storage delete failed: ${error.message}`);
+  }
+
+  await db.transaction(async (tx) => {
+    if (docs.length > 0) {
+      await tx
+        .update(documents)
+        .set({ status: "deleted", deletedAt: now, originalName: "[deleted]" })
+        .where(inArray(documents.id, docs.map((d) => d.id)));
+    }
+    // updatedAt is left alone: this isn't activity on the case.
+    await tx.update(cases).set({ answers: {} }).where(eq(cases.id, caseId));
+    await tx.insert(caseEvents).values({
+      caseId,
+      actorUserId: opts.actorUserId,
+      eventType: "personal_data_purged",
+      metadata: { reason, documents: docs.length },
+    });
+    await tx.insert(auditLogs).values({
+      actorUserId: opts.actorUserId,
+      action: "retention.purge",
+      targetType: "case",
+      targetId: caseId,
+      metadata: { reason, documents: docs.length, ...opts.auditMetadata },
+    });
+  });
+
+  return { documents: docs.length };
 }

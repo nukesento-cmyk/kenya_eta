@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "./supabase/server";
 import {
@@ -42,3 +43,17 @@ export async function requireStaffWithRole(
 
   return { user, role };
 }
+
+/**
+ * Who is looking at the page, for navigation only — never use this to allow
+ * an action (use requireUser / requireStaff for that). Returns null for
+ * signed-out visitors instead of redirecting. Cached per request, so several
+ * components can call it without extra round trips.
+ */
+export const getViewer = cache(async () => {
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) return null;
+  const staffRole = await getStaffRole(data.user.id);
+  return { email: data.user.email ?? "", staffRole };
+});

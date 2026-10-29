@@ -9,7 +9,7 @@ export default async function ForgotPasswordPage({
   return (
     <div>
       <h1 className="text-2xl font-semibold">Reset password</h1>
-      <p className="mt-2 text-sm text-[var(--color-muted)]">
+      <p className="mt-2 text-sm text-[var(--color-muted-fg)]">
         Enter your email and we'll send you a reset link.
       </p>
       {error && <p className="mt-4 p-3 rounded-md bg-red-50 text-red-700 text-sm">{error}</p>}

@@ -20,12 +20,33 @@ export async function signUp(page: Page, email: string, fullName: string) {
   await page.getByLabel("Full name").fill(fullName);
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("checkbox", { name: /I agree to the Terms of Service/ }).check();
   await page.getByRole("button", { name: "Create account" }).click();
   // Local Supabase has email confirmation off, so sign-up also signs in.
   await expect(page).toHaveURL(/\/verify-email/);
 }
 
-export async function grantStaff(email: string, role: "admin" | "reviewer") {
+/** Creates a case from the Create Case page and returns its id. */
+export async function createCase(page: Page, service = "Guided Self-Service") {
+  await page.goto("/cases/new");
+  await page.getByRole("button", { name: `Start ${service}` }).click();
+  await expect(page).toHaveURL(/\/cases\/[0-9a-f-]{36}$/);
+  return page.url().split("/").pop()!.split("?")[0];
+}
+
+/** Opens a section from the case workspace's sidebar. */
+export async function openSection(page: Page, title: string) {
+  await page
+    .getByRole("navigation", { name: "Case sections" })
+    .getByRole("button", { name: new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) })
+    .click();
+  await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+}
+
+export async function grantStaff(
+  email: string,
+  role: "admin" | "reviewer" | "support" | "finance",
+) {
   const sql = testDb();
   try {
     const rows = await sql`
@@ -42,8 +63,10 @@ export async function grantStaff(email: string, role: "admin" | "reviewer") {
 export async function latestOrder(caseId: string) {
   const sql = testDb();
   try {
-    const [row] = await sql<{ reference: string; amount_minor: number; currency: string }[]>`
-      select reference, amount_minor, currency from orders
+    const [row] = await sql<
+      { reference: string; amount_minor: number; currency: string; terms_version: string | null }[]
+    >`
+      select reference, amount_minor, currency, terms_version from orders
       where case_id = ${caseId} order by created_at desc limit 1`;
     return row ?? null;
   } finally {
@@ -87,6 +110,12 @@ export const FAKE_PASSPORT_PDF = Buffer.from(
     "trailer<</Root 1 0 R>>\n%%EOF\n",
 );
 
+/** Starts with the PNG signature, which is all the upload check looks at. */
+export const FAKE_PHOTO_PNG = Buffer.concat([
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+  Buffer.from("fake-photo-for-tests"),
+]);
+
 export function isoDate(daysFromToday: number) {
   const d = new Date();
   d.setDate(d.getDate() + daysFromToday);
@@ -129,4 +158,67 @@ export async function completeStaffMfa(page: Page) {
   await page.getByLabel("6-digit code").fill(totp(secret));
   await page.getByRole("button", { name: "Turn on and continue" }).click();
   await expect(page).toHaveURL(/\/admin/);
+}
+
+export async function profileTermsVersion(email: string) {
+  const sql = testDb();
+  try {
+    const [row] = await sql<{ terms_version: string | null }[]>`
+      select terms_version from profiles where email = ${email}`;
+    return row?.terms_version ?? null;
+  } finally {
+    await sql.end();
+  }
+}
+
+/** Status of the newest outbox email of this kind for a case, or null. */
+export async function outboxStatus(caseId: string, kind: string) {
+  const sql = testDb();
+  try {
+    const [row] = await sql<{ status: string }[]>`
+      select status from email_outbox
+      where case_id = ${caseId} and kind = ${kind}
+      order by created_at desc limit 1`;
+    return row?.status ?? null;
+  } finally {
+    await sql.end();
+  }
+}
+
+/** Signs up a new person, gives them a staff role and completes MFA setup. */
+export async function signUpStaff(
+  page: Page,
+  role: "admin" | "reviewer" | "support" | "finance",
+) {
+  const email = uniqueEmail(role);
+  await signUp(page, email, `E2E ${role}`);
+  await grantStaff(email, role);
+  await page.goto("/admin");
+  await completeStaffMfa(page);
+  return email;
+}
+
+export async function staffRole(email: string) {
+  const sql = testDb();
+  try {
+    const [row] = await sql<{ role: string }[]>`
+      select s.role from staff_members s join profiles p on p.id = s.user_id
+      where p.email = ${email}`;
+    return row?.role ?? null;
+  } finally {
+    await sql.end();
+  }
+}
+
+/** How many audit log entries of this action mention the case. */
+export async function auditCount(action: string, caseId: string) {
+  const sql = testDb();
+  try {
+    const [row] = await sql<{ n: number }[]>`
+      select count(*)::int as n from audit_logs
+      where action = ${action} and (target_id = ${caseId} or metadata->>'caseId' = ${caseId})`;
+    return row.n;
+  } finally {
+    await sql.end();
+  }
 }

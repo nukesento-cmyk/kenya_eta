@@ -11,6 +11,7 @@ export const kenyaeta: BrandConfig = {
     background: "#fefefe",
     foreground: "#111827",
     muted: "#f3f4f6",
+    mutedForeground: "#4b5563",
   },
   fontFamily: "DM Sans",
   logoUrl: "/brands/kenyaeta/logo.svg",

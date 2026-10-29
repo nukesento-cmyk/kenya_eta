@@ -43,16 +43,25 @@ The traveler flow and the staff operations loop work end to end in a real browse
 - ✅ Staff review queue in `/admin`: queue tabs, assign to me, document viewing, request corrections, move cases through `under_review` → `ready_for_handoff` → `handed_off` → `completed`, cancel with reason. All rules in `features/cases/workflow.ts`.
 - ✅ Case messages and correction requests (plus staff-only internal notes).
 - ✅ Email notifications (`features/notifications/case-notifications.ts`) for payment, correction requests, messages, handoff, completion and cancellation. Emails carry no personal data, only a sign-in link.
-- Retry for failed emails (an outbox table); today a failed send is logged and dropped.
+- ✅ Email retries: every email is written to `email_outbox` first, then sent; failures are retried by `/api/cron/send-emails` every 10 minutes with backoff (1 min → 6 h) and marked `failed` after 6 attempts. One send per email even if the job and the app overlap. Sent rows are deleted after 30 days, and an account deletion removes that traveler's rows. Needs Vercel Pro for the 10-minute schedule (see `docs/runbooks/environments.md`).
 - Choose a production email provider, verify the sending domain (SPF/DKIM), set `SMTP_URL` and `EMAIL_FROM`.
 - ✅ Handoff screen pointing to the official portal (etakenya.go.ke), where the traveler confirms they submitted.
-- Receipts that show the eTAhelp fee separately from government fees.
+- ✅ Itemised receipts (`/cases/[id]/receipt`): seller details, receipt number, who was billed, the eTAhelp fee as its own line, the government eTA fee shown as "Not included", refunds, and a print / save-as-PDF button.
+- Tax invoices: ask the accountant whether receipts must be issued through KRA eTIMS (and whether VAT applies) before taking live payments. If so, send each paid order to eTIMS from the Paystack webhook and print the eTIMS invoice number on the receipt.
 - ✅ Full refunds from the staff case page (`features/refunds/service.ts`): Paystack refund API, `refunds` table, `refund.*` webhooks reconciled by transaction reference, traveler email when processed. Refunds started in the Paystack dashboard are picked up too. Partial refunds aren't supported yet.
 
 **Platform**
 - ✅ Session refresh (`apps/web/src/proxy.ts`) for Supabase auth, so sessions don't silently expire.
 - ✅ Row Level Security on every public table (`0004_enable_rls.sql`), tested with an anonymous visitor and two unrelated travelers. `pnpm --filter @etahelp/db db:check-rls` fails if a table is missing it — add it to CI once CI has a database.
 - ✅ Central permission checks (`lib/permissions.ts`, `staff_members` table with admin / reviewer / support / finance roles) replace the `STAFF_EMAILS` allow-list.
+- ✅ Least-privilege staff area: menus show only what the role can use; finance can't see answers or documents, support can't see documents or payments. New **Payments** page (admin, finance) and **Staff** page (admin: add, remove, change roles, reset authenticators, with audit log). Storage only releases documents to sessions that passed the authenticator check. Role matrix in the README; `e2e/roles.spec.ts` checks it.
+- ✅ Readable secondary text: 74 places used the near-white background colour for text (1.1:1 contrast). They now use a dedicated `mutedForeground` colour (7.6:1), and `tests/no-faint-text.test.ts` stops it coming back. Admins can change the site's colours on **Appearance**, with a live preview; unreadable combinations (below WCAG AA 4.5:1) can't be saved.
+- ✅ Full Kenya eTA questionnaire (version 2): personal details exactly as on the passport (surname, given names, place and country of birth, home address), passport details (number typed twice, type, issuing country, issue and expiry dates, blank page), travel plans (purpose, dates, how you arrive, flights or crossing point, where you stay), supporting documents by purpose (photo, return ticket, hotel booking, invitation letter, company registration, host's ID) and declarations (cash over USD 10,000, funds and return ticket, government fee, truthfulness). Checks before payment: matching passport numbers, passport valid 6 months past arrival, arrival not in the past, departure after arrival. Cases started on version 1 keep it.
+- Ask the adviser to confirm the questionnaire against the current official form before launch (the portal can change), including whether gender, occupation or previous travel history are also required.
+- ✅ Case workspace redesign: inside a case the sidebar becomes the case's own section tree (Overview, Personal details, Passport, Travel details → Purpose / Arrival & departure / Accommodation, Supporting documents, Review & confirmation) with progress, status marks from live validation, conditional sections and a drawer on phones. Answers are kept while moving between sections and saved on leaving one. One configuration per service tier (`apps/web/src/lib/workflow/config.ts`) drives the same components. New parent navigation (Overview, Create Case with the three services, My Cases, Support & Messages, Settings), a service-picker Create Case page, a Support & Messages inbox, Help and Official Resources pages, and one footer on every screen.
+- Give the three tiers genuinely different sections once their questionnaires differ (today they share the Kenya eTA questions; only the wording on the review step differs).
+- ✅ Case assignment: admins assign any case to an admin or reviewer from the case page (reviewers can still take a case themselves). The assignee is emailed, the queue has Everyone's / Assigned to me / Unassigned views, and each assignment is in the audit log.
+- ✅ Audit log for admins (`/admin/audit`): case decisions, refunds, staff and role changes, data exports and deletions, retention purges and settings, filterable by category. Staff now open documents through `/admin/documents/[id]`, which records every view and issues a 60-second link (instead of 5-minute links for every document on page load).
 - ✅ Two-factor sign-in for staff (authenticator app, TOTP). Every staff page and action requires it; first visit walks through setup. Enable TOTP in the hosted Supabase project before launch.
 - ✅ Uploads are checked by their actual content (PDF/PNG/JPEG file signatures) and real size, not the browser's claim; rejected files are deleted. No new uploads once a case is locked.
 - ✅ Retention: a daily job (`/api/cron/purge-documents`, Vercel Cron) deletes documents and clears answers 30 days after a case closes, or after 90 days for abandoned unpaid drafts. Orders, payments and refunds are kept. Periods set by `DOCUMENT_RETENTION_DAYS` / `ABANDONED_CASE_RETENTION_DAYS`; confirm them with your data-protection adviser.
@@ -65,7 +74,10 @@ The traveler flow and the staff operations loop work end to end in a real browse
 
 **Business and compliance**
 - Paystack live-key approval for the Kenyan business entity; M-Pesa enabled if wanted.
-- Kenya Data Protection Act / ODPC review with a qualified adviser: privacy notice, lawful basis, cross-border transfers, breach response.
+- 🟡 Kenya Data Protection Act review with a qualified adviser: draft privacy notice, terms and refund policy are in the "eTAhelp — Privacy Notice and Terms of Service" doc, with open questions.
+- ✅ Terms + Privacy acceptance: required at sign-up (`profiles.terms_version`, `terms_accepted_at`) and at checkout (`orders.terms_version`), versioned by `LEGAL_VERSION` in `apps/web/src/lib/legal.ts`. `/privacy` and `/terms` now match what the app does and show a draft notice until signed off (`LEGAL_STATUS`).
+- ✅ Self-service data rights on `/account`: **Download my data** (`/api/account/export`, a JSON file with profile, cases, answers, timeline, messages, documents with 15-minute download links, payments and refunds) and **Delete my account** (type DELETE to confirm; `features/account/delete.ts`). Deletion removes documents, answers, message text, name, email and the sign-in, cancels unpaid cases, keeps anonymised orders, payments and refunds, and is blocked while a paid case is being worked on or for staff. Each deletion is tracked in `deletion_requests` and the audit log.
+- **ODPC registration — decided: after launch**, under the small-organisation exemption (turnover below KES 5 million *and* fewer than 10 employees; Registration Regulations 2021, reg. 13). **Register before crossing either threshold** — processing without a required registration is an offence (reg. 18). Adviser to confirm eTAhelp isn't a must-register sector (hospitality and transport firms are).
 - Terms of service and refund policy that match what the product actually does.
 
 **Exit criteria:** the launch acceptance checklist in the product vision is met, and a handful of real travelers have completed paid cases end to end.
@@ -108,12 +120,16 @@ Fix these before launch. Most are small.
 | --- | --- | --- |
 | ✅ Fixed | `vercel.json` sent every `/api/*` request to the (empty) Python service, which would have swallowed the Paystack webhook | Python service removed from `vercel.json`; re-add it under its own prefix (e.g. `/py/*`) when it exists |
 | ✅ Fixed | Nothing refreshed Supabase sessions | Added `apps/web/src/proxy.ts` |
-| Medium | The repository isn't under git | `git init`, commit, push to GitHub so CI actually runs |
-| Medium | Two migration folders: `packages/db/drizzle/` (stale) and `supabase/migrations/` (live) | Delete `packages/db/drizzle/` |
-| Medium | Two Supabase configs (`supabase/` and `apps/web/supabase/`) on the same ports | Delete `apps/web/supabase/` |
-| ✅ Fixed (CI) | The CI `api` job targeted `apps/api` (empty route files) | Removed the job; delete the empty `apps/api/` folder when convenient |
+| 🟡 | Git is set up locally | Push to GitHub and add the `PAYSTACK_TEST_SECRET_KEY` secret so CI runs |
+| ✅ Fixed | Two migration folders: `packages/db/drizzle/` (stale) and `supabase/migrations/` (live) | Deleted `packages/db/drizzle/` |
+| ✅ Fixed | Two Supabase configs (`supabase/` and `apps/web/supabase/`) on the same ports | Deleted `apps/web/supabase/` |
+| ✅ Fixed | The CI `api` job targeted `apps/api` (empty route files) | Removed the job and the folder |
 | ✅ Fixed | `db:seed:all` didn't seed prices | Prices added to the script |
 | ✅ Fixed | Cases were created with the assistance tier as the questionnaire code, so case creation failed and no price matched | Cases now store their tier (`cases.service_catalog_id`) separately from the questionnaire |
 | Low | Vision doc still says Stripe in the architecture and security sections | Update to Paystack |
-| Low | Empty placeholder files (`confirm-dialog.tsx`, `price-breakdown.tsx`, `brand/src/types.ts`, `defaults.ts`, `seeds/visitke.ts`) | Implement or delete |
+| ✅ Fixed | Empty placeholder files (`confirm-dialog.tsx`, `price-breakdown.tsx`, `brand/src/types.ts`, `defaults.ts`, `seeds/visitke.ts`) and components replaced by the case workspace (`requirement-form.tsx`, `document-uploader.tsx`, `public-footer.tsx`) | Deleted |
+| ✅ Fixed | `.gitignore` ended with a rule that ignored `.env.example` and two rules run together | Repaired |
 | Low | Flutterwave webhook is a stub that only logs | Leave unrouted until a second provider is actually needed |
+
+
+

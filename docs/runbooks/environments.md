@@ -33,4 +33,17 @@
 3. Merge `staging` → `main`. Apply the same migrations to production **before** the new code needs them, then deploy.
 4. Watch Sentry for the first hour.
 
+## Scheduled jobs
+
+`vercel.json` runs two jobs, both authenticated with `CRON_SECRET`:
+
+| Job | Schedule | Does |
+| --- | --- | --- |
+| `/api/cron/send-emails` | every 10 minutes | Retries emails that failed to send (1 min, 5 min, 30 min, 2 h, 6 h, then gives up) |
+| `/api/cron/purge-documents` | daily, 00:15 UTC | Retention: deletes expired documents and answers, and outbox emails older than 30 days (90 if failed) |
+
+Vercel's **Hobby plan only allows daily jobs** and rejects the deployment otherwise; production needs the Pro plan (or change the email job to daily, so retries wait up to a day). Vercel only runs jobs on production deployments, so on staging trigger them by hand with `curl -H "Authorization: Bearer $CRON_SECRET" https://<staging domain>/api/cron/send-emails`.
+
+To see stuck emails: `select kind, status, attempts, last_error, next_attempt_at from email_outbox where status <> 'sent' order by created_at desc;`
+
 Never run `supabase db reset` against a hosted project; it deletes everything. Forward migrations only.

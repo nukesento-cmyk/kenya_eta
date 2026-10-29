@@ -27,7 +27,7 @@ export default async function PricingPage() {
   return (
     <section className="max-w-4xl mx-auto px-4 py-16">
       <h1 className="text-3xl font-semibold">Pricing</h1>
-      <p className="mt-2 text-[var(--color-muted)]">
+      <p className="mt-2 text-[var(--color-muted-fg)]">
         You pay {config.displayName} for assistance. Government eTA fees are
         paid separately through the official Kenya portal.
       </p>
@@ -51,14 +51,14 @@ export default async function PricingPage() {
               </div>
               <div className="text-right shrink-0">
                 <p className="text-xl font-semibold">{amount}</p>
-                <p className="text-xs text-[var(--color-muted)]">per case</p>
+                <p className="text-xs text-[var(--color-muted-fg)]">per case</p>
               </div>
             </div>
           );
         })}
       </div>
 
-      <p className="mt-10 text-sm text-[var(--color-muted)]">
+      <p className="mt-10 text-sm text-[var(--color-muted-fg)]">
         Government fees are set and collected by the official Kenya eTA
         system. {config.displayName} does not issue government authorization
         and cannot guarantee approval.

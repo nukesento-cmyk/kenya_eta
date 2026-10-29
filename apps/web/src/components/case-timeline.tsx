@@ -8,7 +8,7 @@ export interface TimelineEvent {
   
   export function CaseTimeline({ events }: { events: TimelineEvent[] }) {
     if (events.length === 0) {
-      return <p className="text-sm text-[var(--color-muted)]">No events yet.</p>;
+      return <p className="text-sm text-[var(--color-muted-fg)]">No events yet.</p>;
     }
     return (
       <ol className="space-y-3">
@@ -18,9 +18,9 @@ export interface TimelineEvent {
             <div>
               <p className="font-medium">{e.eventType.replace(/_/g, " ")}</p>
               {e.toStatus && (
-                <p className="text-xs text-[var(--color-muted)]">→ {e.toStatus}</p>
+                <p className="text-xs text-[var(--color-muted-fg)]">→ {e.toStatus}</p>
               )}
-              <p className="text-xs text-[var(--color-muted)]">
+              <p className="text-xs text-[var(--color-muted-fg)]">
                 {new Date(e.createdAt).toLocaleString()}
               </p>
             </div>

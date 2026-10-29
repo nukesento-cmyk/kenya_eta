@@ -1,5 +1,99 @@
 node_modules
-.next
-__pycache__
-.venv
-.env*
+# ─── OS ──────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+
+# ─── Node / pnpm ─────────────────────────────────────────────────
+node_modules/
+.pnpm-store/
+.pnpm-debug.log*
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-*.log
+
+# ─── Build outputs ───────────────────────────────────────────────
+.next/
+out/
+dist/
+build/
+.turbo/
+*.tsbuildinfo
+
+# ─── Environment files ───────────────────────────────────────────
+# Never commit real env files. Keep .env.example tracked.
+.env
+.env.*
+!.env.example
+
+# ─── Drizzle / database ──────────────────────────────────────────
+# Migrations live in supabase/migrations and are committed, including
+# meta/ (drizzle-kit needs the journal and snapshots to generate the next one).
+packages/db/.drizzle/
+
+# ─── Supabase local state ────────────────────────────────────────
+# Never commit local Docker volumes, running-state, or secrets.
+supabase/.branches/
+supabase/.temp/
+supabase/.env
+supabase/seed.local.sql
+
+# ─── Python / FastAPI (apps/app) ─────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+ENV/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+
+# ─── Testing ─────────────────────────────────────────────────────
+coverage/
+.nyc_output/
+playwright-report/
+test-results/
+blob-report/
+playwright/.cache/
+
+# ─── Next.js ─────────────────────────────────────────────────────
+.vercel
+
+# ─── Logs ────────────────────────────────────────────────────────
+*.log
+logs/
+
+# ─── Editor / IDE ────────────────────────────────────────────────
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# ─── Misc ────────────────────────────────────────────────────────
+.cache/
+tmp/
+temp/
+*.pid
+*.seed
+*.pid.lock
+
+# ─── Uploaded assets that should never be committed ──────────────
+# Local test uploads, ngrok logs, database dumps
+uploads/
+backups/
+*.dump
+*.sql.gz
+ngrok.log

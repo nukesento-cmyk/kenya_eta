@@ -9,7 +9,9 @@
     "typecheck": "pnpm -r --filter '!mobile' typecheck",
     "test": "pnpm -r --filter '!mobile' test",
     "db:seed:all": "pnpm --filter @etahelp/db db:seed && pnpm --filter @etahelp/db db:seed:requirements && pnpm --filter @etahelp/db db:seed:prices",
-    "typecheck:mobile": "pnpm --filter mobile typecheck"
+    "typecheck:mobile": "pnpm --filter mobile typecheck",
+    "db:seed:users": "pnpm --filter web db:seed:users",
+    "staff-code": "pnpm --filter web staff-code"
   },
   "devDependencies": {
     "supabase": "2.122.0",

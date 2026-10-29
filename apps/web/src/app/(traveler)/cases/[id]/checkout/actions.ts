@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
+import { LEGAL_VERSION } from "@/lib/legal";
 import {
   CheckoutError,
   createOrderAndCheckout,
@@ -14,6 +15,12 @@ export async function startCheckoutAction(formData: FormData) {
   const caseId = String(formData.get("caseId") ?? "");
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
+  if (formData.get("acceptTerms") !== "on") {
+    redirect(
+      `/cases/${caseId}/checkout?error=${encodeURIComponent("Please accept the Terms of Service and refund policy to pay.")}`,
+    );
+  }
+
   let checkoutUrl: string;
   try {
     const result = await createOrderAndCheckout({
@@ -21,6 +28,7 @@ export async function startCheckoutAction(formData: FormData) {
       caseId,
       customerEmail: user.email ?? "",
       returnUrl: `${siteUrl}/cases/${caseId}/receipt`,
+      termsVersion: LEGAL_VERSION,
     });
     checkoutUrl = result.checkoutUrl;
   } catch (err) {

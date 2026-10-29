@@ -1,6 +1,10 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { eq } from "drizzle-orm";
+import { profiles } from "@etahelp/db";
+import { db } from "@/lib/db";
+import { LEGAL_VERSION } from "@/lib/legal";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function signUpAction(formData: FormData) {
@@ -8,10 +12,16 @@ export async function signUpAction(formData: FormData) {
   const password = String(formData.get("password") ?? "");
   const fullName = String(formData.get("fullName") ?? "");
 
+  if (formData.get("acceptTerms") !== "on") {
+    redirect(
+      `/sign-up?error=${encodeURIComponent("Please accept the Terms of Service and Privacy Notice to continue.")}`,
+    );
+  }
+
   const supabase = await createSupabaseServerClient();
   const origin = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
-  const { error } = await supabase.auth.signUp({
+  const { data, error } = await supabase.auth.signUp({
     email,
     password,
     options: {
@@ -23,5 +33,15 @@ export async function signUpAction(formData: FormData) {
   if (error) {
     redirect(`/sign-up?error=${encodeURIComponent(error.message)}`);
   }
+
+  // The auth trigger has already created the profile row; record which
+  // version of the Terms + Privacy Notice this person accepted.
+  if (data.user) {
+    await db
+      .update(profiles)
+      .set({ termsVersion: LEGAL_VERSION, termsAcceptedAt: new Date() })
+      .where(eq(profiles.id, data.user.id));
+  }
+
   redirect("/verify-email");
 }

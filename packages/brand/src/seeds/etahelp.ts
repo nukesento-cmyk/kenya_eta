@@ -11,6 +11,7 @@ export const etahelp: BrandConfig = {
     background: "#ffffff",
     foreground: "#0f172a",
     muted: "#f1f5f9",
+    mutedForeground: "#475569",
   },
   fontFamily: "Inter",
   logoUrl: "/brands/etahelp/logo.svg",

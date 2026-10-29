@@ -24,7 +24,7 @@ export function CaseTable({
 }) {
   if (rows.length === 0) {
     return (
-      <div className="p-8 text-center text-sm text-[var(--color-muted)] border border-dashed border-[var(--color-muted)] rounded-lg">
+      <div className="p-8 text-center text-sm text-[var(--color-muted-fg)] border border-dashed border-[var(--color-muted)] rounded-lg">
         No cases yet.
       </div>
     );
@@ -58,11 +58,11 @@ export function CaseTable({
               <StatusBadge status={r.status} />
             </td>
             {staffView && (
-              <td className="py-3 text-[var(--color-muted)]">
+              <td className="py-3 text-[var(--color-muted-fg)]">
                 {r.assigneeEmail ?? "Unassigned"}
               </td>
             )}
-            <td className="py-3 text-[var(--color-muted)]">
+            <td className="py-3 text-[var(--color-muted-fg)]">
               {new Date(
                 staffView && r.updatedAt ? r.updatedAt : r.createdAt,
               ).toLocaleDateString()}

@@ -161,6 +161,9 @@ import {
       email: text("email").notNull(),
       fullName: text("full_name"),
       referredByPartnerId: uuid("referred_by_partner_id"),
+      // Which version of the Terms + Privacy Notice was accepted at sign-up.
+      termsVersion: text("terms_version"),
+      termsAcceptedAt: timestamp("terms_accepted_at", { withTimezone: true }),
       createdAt: timestamp("created_at", { withTimezone: true })
         .defaultNow()
         .notNull(),
@@ -471,6 +474,8 @@ import {
       currency: text("currency").notNull(),
       provider: paymentProviderEnum("provider"),
       reference: text("reference").notNull(),
+      // Terms + refund policy version the traveler agreed to when paying.
+      termsVersion: text("terms_version"),
       createdAt: timestamp("created_at", { withTimezone: true })
         .defaultNow()
         .notNull(),
@@ -586,6 +591,59 @@ import {
       .defaultNow()
       .notNull(),
   }).enableRLS();
+
+  // ─── Settings ────────────────────────────────────────────────────
+
+  // Colours an admin changed on the Appearance page, per brand. Anything not
+  // set here falls back to the brand's defaults in packages/brand.
+  export const themeSettings = pgTable("theme_settings", {
+    brandSlug: text("brand_slug").primaryKey(),
+    colors: jsonb("colors").$type<Record<string, string>>().default({}).notNull(),
+    updatedByUserId: uuid("updated_by_user_id").references(() => profiles.id, {
+      onDelete: "set null",
+    }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  }).enableRLS();
+
+  // ─── Email outbox ────────────────────────────────────────────────
+
+  export const emailStatusEnum = pgEnum("email_status", [
+    "pending", // waiting for its first or next attempt
+    "sending", // claimed by a sender until next_attempt_at (a lease)
+    "sent",
+    "failed", // gave up after the last retry
+  ]);
+
+  // Every email is written here first, then sent. A failed send is retried
+  // with backoff by /api/cron/send-emails instead of being lost. Bodies hold
+  // no personal data (see case-notifications.ts); the address is deleted
+  // with the account and old rows are purged.
+  export const emailOutbox = pgTable(
+    "email_outbox",
+    {
+      id: uuid("id").defaultRandom().primaryKey(),
+      caseId: uuid("case_id").references(() => cases.id, { onDelete: "set null" }),
+      kind: text("kind").notNull(),
+      toAddress: text("to_address").notNull(),
+      subject: text("subject").notNull(),
+      textBody: text("text_body").notNull(),
+      htmlBody: text("html_body"),
+      status: emailStatusEnum("status").default("pending").notNull(),
+      attempts: integer("attempts").default(0).notNull(),
+      nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true })
+        .defaultNow()
+        .notNull(),
+      lastError: text("last_error"),
+      createdAt: timestamp("created_at", { withTimezone: true })
+        .defaultNow()
+        .notNull(),
+      sentAt: timestamp("sent_at", { withTimezone: true }),
+    },
+    (t) => [
+      index("email_outbox_due_idx").on(t.status, t.nextAttemptAt),
+      index("email_outbox_to_idx").on(t.toAddress),
+    ],
+  ).enableRLS();
 
   export const auditLogs = pgTable(
     "audit_logs",

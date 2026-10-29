@@ -127,3 +127,88 @@
     @apply font-sans;
   }
 }
+/* ─── eTAhelp app styles ──────────────────────────────────────────
+   Restrained navy, white and soft green, built on the brand tokens set in
+   app/layout.tsx (so the Appearance page still controls every colour). */
+:root {
+  --app-line: color-mix(in srgb, var(--color-fg) 9%, transparent);
+  --app-line-strong: color-mix(in srgb, var(--color-fg) 22%, transparent);
+  --app-navy-tint: color-mix(in srgb, var(--color-primary) 7%, var(--color-bg));
+  --app-green-tint: color-mix(in srgb, var(--color-accent) 12%, var(--color-bg));
+  --app-green-ink: color-mix(in srgb, var(--color-accent) 70%, var(--color-fg));
+}
+
+@layer components {
+  .app-card {
+    border-radius: 1rem;
+    border: 1px solid var(--app-line);
+    background: var(--color-bg);
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 12px 32px -16px rgb(15 23 42 / 0.12);
+  }
+  .app-input {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.875rem;
+    border-radius: 0.625rem;
+    border: 1px solid var(--app-line-strong);
+    background: var(--color-bg);
+    color: var(--color-fg);
+    font-size: 0.875rem;
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+  }
+  .app-input:focus {
+    outline: none;
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 16%, transparent);
+  }
+  .app-input[aria-invalid="true"] {
+    border-color: #b45309;
+  }
+  .btn-primary,
+  .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0 1.25rem;
+    border-radius: 0.625rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    transition: background-color 150ms ease, box-shadow 150ms ease, opacity 150ms ease, transform 150ms ease;
+  }
+  .btn-primary {
+    background: var(--color-primary);
+    color: var(--color-primary-fg);
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.12);
+  }
+  .btn-primary:hover:not(:disabled) {
+    box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--color-primary) 60%, transparent);
+  }
+  .btn-secondary {
+    border: 1px solid var(--app-line-strong);
+    background: var(--color-bg);
+    color: var(--color-fg);
+  }
+  .btn-secondary:hover:not(:disabled) {
+    background: var(--app-navy-tint);
+  }
+  .btn-primary:disabled,
+  .btn-secondary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .btn-primary:active:not(:disabled),
+  .btn-secondary:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

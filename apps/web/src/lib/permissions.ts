@@ -5,33 +5,83 @@ import { db } from "@/lib/db";
 export type StaffRole = (typeof staffRoleEnum.enumValues)[number];
 
 export type Permission =
-  | "cases.view" // see the queue, case details and answers
+  | "cases.view" // see the queue, case status, timeline and payment status
+  | "cases.answers" // read the traveler's questionnaire answers (passport details etc.)
   | "cases.review" // start review, request corrections, approve, complete, assign
   | "cases.cancel"
+  | "cases.assign" // assign cases to any reviewer, not just yourself
   | "documents.view" // open uploaded passport scans etc.
+  | "messages.view" // read case messages and internal notes
   | "messages.write"
-  | "payments.view"
+  | "payments.view" // the payments list and totals
   | "payments.refund"
-  | "staff.manage";
+  | "staff.manage" // add or remove staff, change roles, reset authenticators
+  | "settings.manage" // site appearance (colours)
+  | "audit.view"; // the audit log: who did what, when
 
 // One place that decides what each staff role can do. Pages and actions ask
-// for a permission, never for a role.
+// for a permission, never for a role. Each role gets only what its job needs:
+// e.g. finance never sees passport details, support never opens documents.
 const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
   admin: [
     "cases.view",
+    "cases.answers",
     "cases.review",
     "cases.cancel",
+    "cases.assign",
     "documents.view",
+    "messages.view",
     "messages.write",
     "payments.view",
     "payments.refund",
     "staff.manage",
+    "settings.manage",
+    "audit.view",
   ],
-  reviewer: ["cases.view", "cases.review", "documents.view", "messages.write"],
-  // Support can talk to travelers but can't open their documents.
-  support: ["cases.view", "messages.write"],
-  finance: ["cases.view", "payments.view", "payments.refund"],
+  reviewer: [
+    "cases.view",
+    "cases.answers",
+    "cases.review",
+    "documents.view",
+    "messages.view",
+    "messages.write",
+  ],
+  // Talks to travelers about their case; can't open their documents.
+  support: ["cases.view", "cases.answers", "messages.view", "messages.write"],
+  // Payments and refunds. Reads messages (refund requests arrive there) but
+  // not answers or documents.
+  finance: ["cases.view", "messages.view", "payments.view", "payments.refund"],
 };
+
+export const STAFF_ROLES = Object.keys(ROLE_PERMISSIONS) as StaffRole[];
+
+/** Plain-language descriptions, shown to staff so they know what they can do. */
+export const PERMISSION_LABELS: Record<Permission, string> = {
+  "cases.view": "See the case queue, case status, timeline and payment status",
+  "cases.answers": "Read travelers' questionnaire answers",
+  "cases.review": "Review cases: assign, request corrections, approve, close",
+  "cases.cancel": "Cancel cases",
+  "cases.assign": "Assign cases to any reviewer",
+  "documents.view": "Open uploaded documents (passport scans, photos)",
+  "messages.view": "Read case messages and internal notes",
+  "messages.write": "Message travelers and write internal notes",
+  "payments.view": "See all payments and totals",
+  "payments.refund": "Refund service fees",
+  "staff.manage": "Add and remove staff, change roles, reset authenticators",
+  "settings.manage": "Change the site's colours (Appearance)",
+  "audit.view": "See the audit log of staff and account actions",
+};
+
+export const ROLE_LABELS: Record<StaffRole, string> = {
+  admin: "Admin",
+  reviewer: "Reviewer",
+  support: "Support",
+  finance: "Finance",
+};
+
+export function permissionsFor(role: StaffRole | null): readonly Permission[] {
+  return role ? ROLE_PERMISSIONS[role] : [];
+}
 
 export async function getStaffRole(userId: string): Promise<StaffRole | null> {
   const [row] = await db

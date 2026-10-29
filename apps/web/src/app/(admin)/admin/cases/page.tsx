@@ -14,7 +14,7 @@ import {
 async function Queue({
   searchParams,
 }: {
-  searchParams: Promise<{ filter?: string; mine?: string }>;
+  searchParams: Promise<{ filter?: string; mine?: string; unassigned?: string }>;
 }) {
   await connection();
   const user = await requireStaff("cases.view");
@@ -22,11 +22,15 @@ async function Queue({
   const filter: QueueFilter = isQueueFilter(params.filter)
     ? params.filter
     : "needs_action";
-  const mine = params.mine === "1";
-  const rows = await listCaseQueue(filter, { mineOnly: mine ? user.id : undefined });
+  const who: "all" | "mine" | "unassigned" =
+    params.mine === "1" ? "mine" : params.unassigned === "1" ? "unassigned" : "all";
+  const rows = await listCaseQueue(filter, {
+    mineOnly: who === "mine" ? user.id : undefined,
+    unassignedOnly: who === "unassigned",
+  });
 
-  const tab = (f: QueueFilter, m: boolean) =>
-    `/admin/cases?filter=${f}${m ? "&mine=1" : ""}`;
+  const tab = (f: QueueFilter, w: typeof who) =>
+    `/admin/cases?filter=${f}${w === "mine" ? "&mine=1" : w === "unassigned" ? "&unassigned=1" : ""}`;
 
   return (
     <div className="space-y-4">
@@ -34,7 +38,7 @@ async function Queue({
         {(Object.keys(QUEUE_FILTERS) as QueueFilter[]).map((f) => (
           <Link
             key={f}
-            href={tab(f, mine)}
+            href={tab(f, who)}
             aria-current={f === filter ? "page" : undefined}
             className={`px-3 py-1.5 rounded-md border ${
               f === filter
@@ -45,9 +49,24 @@ async function Queue({
             {QUEUE_FILTERS[f].label}
           </Link>
         ))}
-        <Link href={tab(filter, !mine)} className="px-3 py-1.5 underline">
-          {mine ? "Show everyone's" : "Assigned to me"}
-        </Link>
+        <span className="ml-auto flex gap-1" aria-label="Whose cases">
+          {(
+            [
+              ["all", "Everyone's"],
+              ["mine", "Assigned to me"],
+              ["unassigned", "Unassigned"],
+            ] as const
+          ).map(([w, label]) => (
+            <Link
+              key={w}
+              href={tab(filter, w)}
+              aria-current={w === who ? "true" : undefined}
+              className={`px-3 py-1.5 rounded-md ${w === who ? "bg-[var(--app-navy-tint)] font-medium" : "underline"}`}
+            >
+              {label}
+            </Link>
+          ))}
+        </span>
       </nav>
       <CaseTable rows={rows} hrefBase="/admin/cases" staffView />
     </div>
@@ -57,7 +76,7 @@ async function Queue({
 export default function AdminCasesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ filter?: string; mine?: string }>;
+  searchParams: Promise<{ filter?: string; mine?: string; unassigned?: string }>;
 }) {
   return (
     <div>
@@ -65,7 +84,7 @@ export default function AdminCasesPage({
         title="Case queue"
         description="Oldest first. Open a case to review it."
       />
-      <Suspense fallback={<p className="text-sm text-[var(--color-muted)]">Loading…</p>}>
+      <Suspense fallback={<p className="text-sm text-[var(--color-muted-fg)]">Loading…</p>}>
         <Queue searchParams={searchParams} />
       </Suspense>
     </div>

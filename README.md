@@ -13,8 +13,7 @@ kenya_eta/
 ├── apps/
 │   ├── web/              Next.js 16 app: marketing site, traveler, business and admin areas, API routes
 │   ├── mobile/           Expo app (scaffold only — Phase 4)
-│   ├── app/              Python/FastAPI service (empty placeholder — later)
-│   └── api/              Empty placeholder files (see ROADMAP known issues)
+│   └── app/              Python/FastAPI service (empty placeholder — later)
 ├── packages/
 │   ├── db/               Drizzle schema, seed scripts
 │   ├── validation/       Zod schemas, requirements engine, answer validation
@@ -36,7 +35,7 @@ kenya_eta/
 | Auth and files | Supabase Auth, private Supabase Storage bucket |
 | Payments | Paystack (KES, amounts in integer minor units) |
 | Validation | Zod, shared through `@etahelp/validation` |
-| Tests | Vitest (Playwright planned) |
+| Tests | Vitest, Playwright |
 | Tooling | pnpm 9 workspaces, Turborepo, GitHub Actions |
 
 ## Quick start (local)
@@ -64,6 +63,32 @@ pnpm dev:web            # http://localhost:3000
 
 Sign up, create a case, answer the questions, upload documents, and the **Pay** button on the case page becomes active.
 
+### Demo accounts (local only)
+
+After step 5 (`apps/web/.env.local` must have `SUPABASE_SERVICE_ROLE_KEY`), create one account per role:
+
+```bash
+pnpm db:seed:users
+```
+
+| Role | Email | Password | Can |
+| --- | --- | --- | --- |
+| Admin | `admin@example.com` | `eTAhelp-local-2026` | Everything in `/admin` |
+| Reviewer | `reviewer@example.com` | `eTAhelp-local-2026` | Review cases, open documents, request corrections |
+| Support | `support@example.com` | `eTAhelp-local-2026` | Read cases and answers, message travelers; no documents or payments |
+| Finance | `finance@example.com` | `eTAhelp-local-2026` | Payments page and refunds; no answers or documents |
+| Traveler | `traveler@example.com` | `eTAhelp-local-2026` | The traveler side: cases, payments, account |
+
+- Staff accounts need a 6-digit authenticator code for `/admin`, every sign-in. Locally you don't need a phone: sign in, open `/admin`, then get the code with
+  ```bash
+  pnpm staff-code admin@example.com
+  ```
+  and type it in (on the first visit, on the setup page; after that, on the verification page). Codes change every 30 seconds. If you'd rather use an app, scan the QR code or type the key shown under it into Google Authenticator, 1Password, Authy etc.
+- `staff-code` reads the secret from your local database and refuses to run against anything else. There's deliberately no way to switch the code off, locally or in production.
+- Running the command again resets these passwords and roles; it never touches other accounts.
+- The script refuses to run unless Supabase and `DATABASE_URL` point at this machine. These passwords are public: never create these accounts on staging or production.
+- Emails to these addresses land in Mailpit (http://127.0.0.1:54324) when `SMTP_URL` is set.
+
 To use the staff area at `/admin`, sign up with your own email first, then give yourself a role:
 
 ```bash
@@ -72,7 +97,27 @@ pnpm --filter @etahelp/db db:grant-staff you@example.com admin
 
 The first time you open `/admin` you'll be asked to set up an authenticator app (Google Authenticator, 1Password, Authy…); after that, every sign-in asks for a 6-digit code. This is required for all staff and can't be switched off.
 
-Roles: `admin` (everything), `reviewer` (review cases and open documents), `support` (messages, no documents), `finance` (payments). Use `none` to revoke.
+After the first admin exists, manage staff from **Staff** in the staff area instead (add by email, change role, remove, reset a lost authenticator). The command line still works; use `none` to revoke.
+
+### What each role can do
+
+| | Admin | Reviewer | Support | Finance |
+| --- | :-: | :-: | :-: | :-: |
+| Case queue, status, timeline, payment status | ✓ | ✓ | ✓ | ✓ |
+| Questionnaire answers (passport details) | ✓ | ✓ | ✓ | |
+| Uploaded documents | ✓ | ✓ | | |
+| Read messages and internal notes | ✓ | ✓ | ✓ | ✓ |
+| Message travelers, write internal notes | ✓ | ✓ | ✓ | |
+| Review: assign, request corrections, approve, close | ✓ | ✓ | | |
+| Cancel cases | ✓ | | | |
+| Assign cases to any reviewer | ✓ | | | |
+| Payments page and totals | ✓ | | | ✓ |
+| Refunds | ✓ | | | ✓ |
+| Staff page: add, remove, change roles, reset authenticators | ✓ | | | |
+| Appearance page: site colours | ✓ | | | |
+| Audit log | ✓ | | | |
+
+The rules live in one place, `apps/web/src/lib/permissions.ts`; menus, pages and server actions all ask it. Each staff member sees their own list on the Overview page. Admins can't change their own role, and there is always at least one admin. Documents also need the authenticator-checked session at the storage level (`0008_documents_require_mfa.sql`), not just in the app. Travelers only ever see their own cases.
 
 ### Environment variables
 
@@ -90,7 +135,7 @@ Put these in `apps/web/.env.local`. `.env*` files are git-ignored; never commit 
 | `EMAIL_FROM` | no | Sender, e.g. `eTAhelp <help@yourdomain.com>` |
 | `STAFF_NOTIFY_EMAIL` | no | Team inbox for traveler activity on cases nobody is assigned to |
 | `SUPABASE_SERVICE_ROLE_KEY` | for retention / upload cleanup | Server-only key that bypasses RLS. `supabase status` prints it. Never prefix with `NEXT_PUBLIC_` |
-| `CRON_SECRET` | for retention | Random string; Vercel Cron sends it to `/api/cron/purge-documents` |
+| `CRON_SECRET` | for scheduled jobs | Random string; Vercel Cron sends it to `/api/cron/purge-documents` and `/api/cron/send-emails` |
 | `DOCUMENT_RETENTION_DAYS` | no | Days after a case closes before its documents and answers are deleted (default 30) |
 | `ABANDONED_CASE_RETENTION_DAYS` | no | Days of inactivity before an unpaid draft's data is deleted (default 90) |
 | `NEXT_PUBLIC_SENTRY_DSN` | production | Sentry project address. Unset = error monitoring off (normal for local development) |
@@ -110,6 +155,10 @@ The Paystack secret key and the database URL must never be imported into a clien
 | Change the schema | Edit `packages/db/src/schema.ts`, then `pnpm --filter @etahelp/db db:generate` |
 | Hand-written SQL (triggers, functions) | `pnpm --filter @etahelp/db exec drizzle-kit generate --custom --name=<name>` and fill in the empty file |
 | Apply new migrations locally | `pnpm exec supabase migration up` |
+| Change a case's sections or their order | Edit `apps/web/src/lib/workflow/config.ts` (one entry per service tier). Sections list question ids; questions no section names still appear, under "Other details" or "Supporting documents" |
+| Change the eTA questionnaire | Add a new version in `packages/db/src/requirements/kenya-eta.ts` and list it in `seed-requirements.ts`, then `pnpm --filter @etahelp/db db:seed:requirements`. Never edit a published version: existing cases keep the one they started with |
+| Create the local demo accounts | `pnpm db:seed:users` |
+| Current authenticator code for a local staff account | `pnpm staff-code <email>` |
 | Grant or revoke staff access | `pnpm --filter @etahelp/db db:grant-staff <email> <admin\|reviewer\|support\|finance\|none>` |
 | End-to-end browser test | `pnpm --filter web test:e2e` (local stack running and seeded; see below) |
 | Browse the database | `pnpm --filter @etahelp/db db:studio` or Supabase Studio on :54323 |
@@ -153,7 +202,7 @@ Send the same `eventId` twice to test duplicate delivery. Send a wrong amount to
 
 ### End-to-end test
 
-`apps/web/e2e/traveler-journey.spec.ts` drives two real browser sessions, a traveler and a staff reviewer, through the whole loop: sign up → case → answers and passport upload → pay → correction → resubmit → approve → official-portal handoff → close. It also checks that a second traveler can't open the case.
+`apps/web/e2e/account.spec.ts` covers downloading your data and deleting your account. `apps/web/e2e/traveler-journey.spec.ts` drives two real browser sessions, a traveler and a staff reviewer, through the whole loop: sign up → case → answers and passport upload → pay → correction → resubmit → approve → official-portal handoff → close. It also checks that a second traveler can't open the case.
 
 ```bash
 pnpm --filter web add -D @playwright/test && pnpm --filter web exec playwright install chromium   # once
@@ -178,9 +227,15 @@ The payment step stops at Paystack's hosted page (card entry is Paystack's job) 
 - **Documents** are stored in the private `documents` bucket under `<caseId>/…` and served through short-lived signed URLs.
 - **Uploads are checked on the server** by their first bytes and real size; the browser's claimed type is ignored.
 - **Personal data expires.** Documents and answers are deleted after the retention period (see `features/documents/retention.ts`); financial records are kept.
+- **Travelers control their data.** `/account` lets them download everything (`features/account/export.ts`) or delete their account (`features/account/delete.ts`). Both reuse `purgeCasePersonalData`, so retention and deletion remove exactly the same things. New tables holding personal data must be added to both.
+- **Emails go through the outbox.** Use `enqueueEmail` + `sendOutboxEmail` (`features/notifications/outbox.ts`), never `sendEmail` directly, so failures are retried. Keep personal data out of email bodies.
+- **Text stays readable.** Secondary text uses `text-[var(--color-muted-fg)]`; `--color-muted` is only for backgrounds and borders (a test fails if it's used for text). Admins change colours on **Appearance** (`/admin/appearance`); combinations below 4.5:1 contrast can't be saved.
 - **Error reports carry no personal data.** `src/lib/sentry-scrub.ts` strips users, cookies, headers, bodies, query strings and emails; don't add `Sentry.setUser`, session replay or `extra` data with answers.
 - **Don't log** passport data, document contents or full webhook payloads.
 
 ## CI
 
 `.github/workflows/ci.yml` runs on pushes and PRs to `main` when the app, packages, migrations or lockfile change: typecheck, unit tests and a production build, plus the end-to-end browser test against a fresh local Supabase. Add the repository secret `PAYSTACK_TEST_SECRET_KEY` (a `sk_test_` key) for the end-to-end job.
+
+
+ Generate the admin code by  pnpm staff-code admin@example.com

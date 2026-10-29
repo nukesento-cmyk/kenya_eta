@@ -41,7 +41,11 @@ export const brandConfigSchema = z  .object({
       accent: hexColorSchema,
       background: hexColorSchema,
       foreground: hexColorSchema,
+      // Backgrounds and borders (hover states, table lines). Not for text.
       muted: hexColorSchema,
+      // Secondary text (hints, dates, captions). Must stay readable on
+      // `background`: at least 4.5:1 contrast (WCAG AA).
+      mutedForeground: hexColorSchema.optional(),
     }),
     fontFamily: z.string().min(1).max(100),
     // Absolute URL for logo/favicon, consistent with privacy/terms.

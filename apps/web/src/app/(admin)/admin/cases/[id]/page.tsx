@@ -4,7 +4,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireStaffWithRole } from "@/lib/auth";
 import { roleHas } from "@/lib/permissions";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
 import { CaseTimeline } from "@/components/case-timeline";
@@ -22,17 +21,16 @@ import {
   availableActions,
   CASE_ACTIONS,
 } from "@/features/cases/workflow";
-import { getProfileEmail } from "@/features/admin/cases";
+import { getProfileEmail, listAssignableStaff } from "@/features/admin/cases";
 import { getPaidOrderForCase } from "@/features/orders/service";
 import { getLatestRefundForCase } from "@/features/refunds/service";
 import {
   assignAction,
+  assignToAction,
   refundAction,
   staffCaseAction,
   staffMessageAction,
 } from "./actions";
-
-const SIGNED_URL_SECONDS = 300;
 
 async function Detail({
   params,
@@ -48,35 +46,26 @@ async function Detail({
   const c = await getCaseForStaff(id);
   if (!c) notFound();
 
+  const canAnswers = roleHas(role, "cases.answers");
   const canDocs = roleHas(role, "documents.view");
+  const canReadMessages = roleHas(role, "messages.view");
   const canMessage = roleHas(role, "messages.write");
   const canReview = roleHas(role, "cases.review");
   const canRefund = roleHas(role, "payments.refund");
+  const canAssign = roleHas(role, "cases.assign");
 
-  const [events, messages, travelerEmail, assigneeEmail, paidOrder, docs, refund] =
+  const [events, messages, travelerEmail, assigneeEmail, paidOrder, docs, refund, assignable] =
     await Promise.all([
       listCaseEvents(c.id),
-      listCaseMessages(c.id, { includeInternal: true }),
+      canReadMessages ? listCaseMessages(c.id, { includeInternal: true }) : Promise.resolve([]),
       getProfileEmail(c.ownerUserId),
       getProfileEmail(c.assignedToUserId),
       getPaidOrderForCase(c.id),
       canDocs ? listDocumentsForCase(c.id) : Promise.resolve([]),
       getLatestRefundForCase(c.id),
+      canAssign ? listAssignableStaff() : Promise.resolve([]),
     ]);
   const refundOpen = !!refund && refund.status !== "failed";
-
-  // Short-lived links, created with the staff member's own session so the
-  // storage policy (staff reviewers only) is what grants access.
-  const docLinks: Record<string, string> = {};
-  if (canDocs && docs.length > 0) {
-    const supabase = await createSupabaseServerClient();
-    const { data } = await supabase.storage
-      .from("documents")
-      .createSignedUrls(docs.map((d) => d.storageKey), SIGNED_URL_SECONDS);
-    for (const item of data ?? []) {
-      if (item.path && item.signedUrl) docLinks[item.path] = item.signedUrl;
-    }
-  }
 
   const actions = availableActions(c.status, "staff").filter((a) => {
     const permission = actionPermission(a);
@@ -102,40 +91,38 @@ async function Detail({
         <div className="md:col-span-2 space-y-8">
           <div>
             <h2 className="font-semibold mb-3">Answers</h2>
-            <AnswerList definition={c.definition} answers={c.answers} />
+            {canAnswers ? (
+              <AnswerList definition={c.definition} answers={c.answers} />
+            ) : (
+              <p className="text-sm text-[var(--color-muted-fg)]">
+                Your role can&apos;t see questionnaire answers.
+              </p>
+            )}
           </div>
 
           <div>
             <h2 className="font-semibold mb-3">Documents</h2>
             {!canDocs ? (
-              <p className="text-sm text-[var(--color-muted)]">
+              <p className="text-sm text-[var(--color-muted-fg)]">
                 Your role can&apos;t open traveler documents.
               </p>
             ) : docs.length === 0 ? (
-              <p className="text-sm text-[var(--color-muted)]">No documents uploaded.</p>
+              <p className="text-sm text-[var(--color-muted-fg)]">No documents uploaded.</p>
             ) : (
               <ul className="text-sm space-y-1">
                 {docs.map((d) => (
                   <li key={d.id}>
-                    {docLinks[d.storageKey] ? (
-                      <a
-                        href={docLinks[d.storageKey]}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="underline"
-                      >
-                        {d.originalName}
-                      </a>
-                    ) : (
-                      <span>{d.originalName} (link unavailable)</span>
-                    )}{" "}
-                    <span className="text-[var(--color-muted)]">
+                    {/* Each click is logged in the audit log. */}
+                    <a href={`/admin/documents/${d.id}`} target="_blank" rel="noreferrer" className="underline">
+                      {d.originalName}
+                    </a>{" "}
+                    <span className="text-[var(--color-muted-fg)]">
                       · {d.status.replace(/_/g, " ")} · {Math.ceil(d.sizeBytes / 1024)} KB
                     </span>
                   </li>
                 ))}
-                <li className="text-xs text-[var(--color-muted)]">
-                  Links expire after {SIGNED_URL_SECONDS / 60} minutes. Reload for new ones.
+                <li className="text-xs text-[var(--color-muted-fg)]">
+                  Opening a document is recorded in the audit log.
                 </li>
               </ul>
             )}
@@ -143,7 +130,13 @@ async function Detail({
 
           <div>
             <h2 className="font-semibold mb-3">Messages</h2>
-            <MessageThread messages={messages} viewer="staff" />
+            {canReadMessages ? (
+              <MessageThread messages={messages} viewer="staff" />
+            ) : (
+              <p className="text-sm text-[var(--color-muted-fg)]">
+                Your role can&apos;t read case messages.
+              </p>
+            )}
             {canMessage && (
               <form action={staffMessageAction} className="mt-3 space-y-2">
                 <input type="hidden" name="caseId" value={c.id} />
@@ -194,13 +187,32 @@ async function Detail({
                 <button className="w-full px-3 py-2 rounded-md border border-red-300 text-red-700 text-sm font-medium">
                   Refund the full service fee
                 </button>
-                <p className="text-xs text-[var(--color-muted)]">
+                <p className="text-xs text-[var(--color-muted-fg)]">
                   Doesn&apos;t change the case status. Cancel the case separately if needed.
                 </p>
               </form>
             )}
             <p>Assigned: {assigneeEmail ?? "nobody"}</p>
-            {canReview && (
+            {canAssign ? (
+              <form action={assignToAction} className="flex gap-2 pt-1">
+                <input type="hidden" name="caseId" value={c.id} />
+                <select
+                  name="assignee"
+                  aria-label="Assign to"
+                  defaultValue={c.assignedToUserId ?? ""}
+                  className="app-input !min-h-9 !py-1 text-xs"
+                >
+                  <option value="">Unassigned</option>
+                  {assignable.map((s) => (
+                    <option key={s.userId} value={s.userId}>
+                      {s.fullName ? `${s.fullName} (${s.email})` : s.email}
+                      {s.userId === user.id ? " — me" : ""}
+                    </option>
+                  ))}
+                </select>
+                <button className="btn-secondary !min-h-9 !px-3 text-xs">Assign</button>
+              </form>
+            ) : canReview && (
               <form action={assignAction}>
                 <input type="hidden" name="caseId" value={c.id} />
                 {assignedToMe && <input type="hidden" name="unassign" value="1" />}
@@ -214,7 +226,7 @@ async function Detail({
           <div className="space-y-3">
             <h2 className="font-semibold">Actions</h2>
             {actions.length === 0 && (
-              <p className="text-sm text-[var(--color-muted)]">
+              <p className="text-sm text-[var(--color-muted-fg)]">
                 Nothing for staff to do in this status.
               </p>
             )}
@@ -281,7 +293,7 @@ export default function AdminCaseDetailPage({
   searchParams: Promise<{ error?: string }>;
 }) {
   return (
-    <Suspense fallback={<p className="text-sm text-[var(--color-muted)]">Loading case…</p>}>
+    <Suspense fallback={<p className="text-sm text-[var(--color-muted-fg)]">Loading case…</p>}>
       <Detail params={params} searchParams={searchParams} />
     </Suspense>
   );

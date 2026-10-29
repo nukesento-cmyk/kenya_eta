@@ -21,7 +21,7 @@ export function MessageThread({
   viewer: "traveler" | "staff";
 }) {
   if (messages.length === 0) {
-    return <p className="text-sm text-[var(--color-muted)]">No messages yet.</p>;
+    return <p className="text-sm text-[var(--color-muted-fg)]">No messages yet.</p>;
   }
   return (
     <ol className="space-y-3">
@@ -36,7 +36,7 @@ export function MessageThread({
               : "eTAhelp team";
         return (
           <li key={m.id} className={`p-3 rounded-md border text-sm ${KIND_STYLE[m.kind]}`}>
-            <p className="text-xs text-[var(--color-muted)] mb-1">
+            <p className="text-xs text-[var(--color-muted-fg)] mb-1">
               {who}
               {m.kind === "correction_request" && " · correction requested"}
               {m.kind === "internal_note" && " · internal note (staff only)"}

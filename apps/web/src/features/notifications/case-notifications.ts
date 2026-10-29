@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { cases, profiles } from "@etahelp/db";
 import { db } from "@/lib/db";
-import { sendEmail } from "@/lib/email";
+import { enqueueEmail, sendOutboxEmail } from "./outbox";
 import { getActiveBrand } from "@/lib/brand-resolver";
 
 export type CaseNotice =
@@ -16,7 +16,8 @@ export type CaseNotice =
   | "traveler_message"
   | "resubmit"
   | "confirm_submitted"
-  | "refund_processed";
+  | "refund_processed"
+  | "case_assigned";
 
 type Audience = "traveler" | "staff";
 
@@ -73,6 +74,11 @@ const TEMPLATES: Record<
     subject: "Corrections submitted — ready for review",
     body: "A traveler has made the requested changes and sent the case back for review.",
   },
+  case_assigned: {
+    audience: "staff",
+    subject: "A case was assigned to you",
+    body: "An admin assigned a case to you. Sign in to review it.",
+  },
   confirm_submitted: {
     audience: "staff",
     subject: "Traveler submitted on the official portal",
@@ -111,17 +117,23 @@ async function deliver(caseId: string, notice: CaseNotice) {
   if (!to) return;
 
   const text = `${template.body}\n\nCase ${ref}: ${link}\n\n— ${brand}`;
-  await sendEmail({
-    to,
-    subject: `${template.subject} (case ${ref})`,
-    text,
-    html: `<p>${template.body}</p><p><a href="${link}">Open case ${ref}</a></p><p>— ${brand}</p>`,
-  });
+  // Recorded first, so a failed send is retried by the cron job, not lost.
+  const id = await enqueueEmail(
+    {
+      to,
+      subject: `${template.subject} (case ${ref})`,
+      text,
+      html: `<p>${template.body}</p><p><a href="${link}">Open case ${ref}</a></p><p>— ${brand}</p>`,
+    },
+    { kind: notice, caseId },
+  );
+  await sendOutboxEmail(id);
 }
 
 /**
  * Sends the email after the response has gone out, so a slow or failing
- * email provider never blocks or breaks the user's action.
+ * email provider never blocks or breaks the user's action. Failed sends stay
+ * in the outbox and are retried by /api/cron/send-emails.
  */
 export function queueCaseNotification(caseId: string, notice: CaseNotice) {
   after(async () => {

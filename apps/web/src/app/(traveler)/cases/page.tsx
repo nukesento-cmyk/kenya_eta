@@ -16,7 +16,7 @@ export default function CasesPage() {
   return (
     <div>
       <PageHeader title="My cases" description="Every assistance request you've created." />
-      <Suspense fallback={<p className="text-sm text-[var(--color-muted)]">Loading cases…</p>}>
+      <Suspense fallback={<p className="text-sm text-[var(--color-muted-fg)]">Loading cases…</p>}>
         <CasesContent />
       </Suspense>
     </div>

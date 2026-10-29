@@ -1,39 +1,54 @@
 import Link from "next/link";
+import { Briefcase, FolderOpen, LayoutDashboard, Settings } from "lucide-react";
 import { getActiveBrand } from "@/lib/brand-resolver";
+import {
+  SIDE_NAV_ICON,
+  SIDE_NAV_STATIC_PANEL,
+  SideNavBrand,
+  SideNavFooter,
+  sideNavItemClass,
+} from "./side-nav";
 
+// Used by the business area (/org). Same look as every other side navigation.
 const NAV = [
-  { href: "/dashboard", label: "Overview" },
-  { href: "/cases", label: "My cases" },
-  { href: "/cases/new", label: "New case" },
+  { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
+  { href: "/cases", label: "My Cases", icon: FolderOpen },
+  { href: "/account", label: "Settings", icon: Settings },
 ];
 
-export function DashboardSidebar({ email }: { email: string }) {
+export function DashboardSidebar({
+  email,
+  isStaff = false,
+}: {
+  email: string;
+  /** Shows a link to the staff area. Display only: /admin checks access itself. */
+  isStaff?: boolean;
+}) {
   const { config } = getActiveBrand();
   return (
-    <aside className="w-60 shrink-0 border-r border-[var(--color-muted)] min-h-screen p-4 flex flex-col">
-      <Link href="/" className="flex items-center gap-2 mb-8">
-        <img src={config.logoUrl} alt={config.displayName} className="h-8" />
-        <span className="font-semibold">{config.displayName}</span>
-      </Link>
-      <nav className="flex-1 space-y-1">
-        {NAV.map((item) => (
-          <Link
-            key={item.href}
-            href={item.href}
-            className="block px-3 py-2 rounded-md text-sm hover:bg-[var(--color-muted)]"
-          >
-            {item.label}
-          </Link>
-        ))}
+    <aside className={SIDE_NAV_STATIC_PANEL}>
+      <SideNavBrand href="/dashboard" logoUrl={config.logoUrl} name={config.displayName} />
+      <nav aria-label="Account" className="flex-1">
+        <ul className="space-y-1">
+          {NAV.map(({ href, label, icon: Icon }) => (
+            <li key={href}>
+              <Link href={href} className={sideNavItemClass(false)}>
+                <Icon aria-hidden="true" className={SIDE_NAV_ICON} strokeWidth={1.75} />
+                {label}
+              </Link>
+            </li>
+          ))}
+          {isStaff && (
+            <li className="pt-4">
+              <Link href="/admin" className={sideNavItemClass(false)}>
+                <Briefcase aria-hidden="true" className={SIDE_NAV_ICON} strokeWidth={1.75} />
+                Staff area
+              </Link>
+            </li>
+          )}
+        </ul>
       </nav>
-      <div className="mt-6 text-xs text-[var(--color-muted)] break-all">
-        {email}
-      </div>
-      <form action="/sign-out" method="post" className="mt-2">
-        <button className="text-xs underline text-[var(--color-muted)]">
-          Sign out
-        </button>
-      </form>
+      <SideNavFooter email={email} />
     </aside>
   );
 }

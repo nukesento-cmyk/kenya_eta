@@ -12,7 +12,7 @@ export default function HowItWorksPage() {
     return (
       <section className="max-w-3xl mx-auto px-4 py-16">
         <h1 className="text-3xl font-semibold">How it works</h1>
-        <p className="mt-2 text-[var(--color-muted)]">
+        <p className="mt-2 text-[var(--color-muted-fg)]">
           One clear path from preparation to submission.
         </p>
         <ol className="mt-10 space-y-6">

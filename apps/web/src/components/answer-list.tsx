@@ -27,16 +27,30 @@ export function AnswerList({
 }) {
   const answered = definition.questions.filter((q) => q.id in answers);
   if (answered.length === 0) {
-    return <p className="text-sm text-[var(--color-muted)]">No answers yet.</p>;
+    return <p className="text-sm text-[var(--color-muted-fg)]">No answers yet.</p>;
+  }
+  // Consecutive questions with the same section are shown under one heading.
+  const groups: { section?: string; questions: Question[] }[] = [];
+  for (const q of answered) {
+    const last = groups[groups.length - 1];
+    if (last && last.section === q.section) last.questions.push(q);
+    else groups.push({ section: q.section, questions: [q] });
   }
   return (
-    <dl className="grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-2 text-sm">
-      {answered.map((q) => (
-        <div key={q.id} className="contents">
-          <dt className="text-[var(--color-muted)]">{q.label}</dt>
-          <dd className="sm:col-span-2 break-words">{formatValue(q, answers[q.id])}</dd>
+    <div className="space-y-5">
+      {groups.map((g, i) => (
+        <div key={i}>
+          {g.section && <h3 className="text-sm font-semibold mb-2">{g.section}</h3>}
+          <dl className="grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-2 text-sm">
+            {g.questions.map((q) => (
+              <div key={q.id} className="contents">
+                <dt className="text-[var(--color-muted-fg)]">{q.label}</dt>
+                <dd className="sm:col-span-2 break-words">{formatValue(q, answers[q.id])}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
       ))}
-    </dl>
+    </div>
   );
 }

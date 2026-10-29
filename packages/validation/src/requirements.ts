@@ -182,6 +182,9 @@ const baseQuestion = z
     id: z.string().regex(/^[a-z][a-z0-9_]{1,63}$/),
     label: z.string().min(1).max(250),
     helpText: z.string().max(1000).optional(),
+    // Heading the question is shown under, e.g. "Passport". Consecutive
+    // questions with the same section are grouped.
+    section: z.string().min(1).max(100).optional(),
     required: z.boolean().default(false),
     visibleWhen: conditionSchema.optional(),
   })
@@ -202,7 +205,11 @@ const dateQuestion = baseQuestion.extend({
   maxDate: z.string().date().optional(),
 });
 
-const booleanQuestion = baseQuestion.extend({ type: z.literal("boolean") });
+const booleanQuestion = baseQuestion.extend({
+  type: z.literal("boolean"),
+  // Declarations: only "true" (ticked) is accepted.
+  mustBeTrue: z.boolean().optional(),
+});
 
 const selectQuestion = baseQuestion.extend({
   type: z.literal("select"),
@@ -251,12 +258,85 @@ export const questionSchema = z.discriminatedUnion("type", [
 
 export type RequirementQuestion = z.infer<typeof questionSchema>;
 
+// ─── Cross-field rules ──────────────────────────────────────────
+//
+// Checks that involve more than one answer, or today's date. A rule only
+// runs when every field it names is visible and has a valid answer, and
+// its message is attached to `field`.
+
+const ruleBase = {
+  field: z.string().min(1),
+  message: z.string().min(1).max(300),
+};
+
+export const ruleSchema = z.discriminatedUnion("type", [
+  // Same text, ignoring case and surrounding spaces (e.g. "type it twice").
+  z.object({ type: z.literal("same_value"), ...ruleBase, sameAs: z.string().min(1) }).strict(),
+  // field >= after + offset (dates). Without an offset, the same day is fine.
+  z
+    .object({
+      type: z.literal("date_on_or_after"),
+      ...ruleBase,
+      after: z.string().min(1),
+      minMonths: z.number().int().min(0).max(120).optional(),
+      minDays: z.number().int().min(0).max(3650).optional(),
+    })
+    .strict(),
+  z.object({ type: z.literal("date_not_past"), ...ruleBase }).strict(),
+  z.object({ type: z.literal("date_not_future"), ...ruleBase }).strict(),
+]);
+
+export type RequirementRule = z.infer<typeof ruleSchema>;
+
+function ruleFields(rule: RequirementRule): string[] {
+  if (rule.type === "same_value") return [rule.field, rule.sameAs];
+  if (rule.type === "date_on_or_after") return [rule.field, rule.after];
+  return [rule.field];
+}
+
+/** Adds months/days to a YYYY-MM-DD date, in UTC. */
+export function addToIsoDate(iso: string, months = 0, days = 0): string {
+  const d = new Date(`${iso.slice(0, 10)}T00:00:00Z`);
+  const day = d.getUTCDate();
+  d.setUTCDate(1);
+  d.setUTCMonth(d.getUTCMonth() + months);
+  // Clamp to the month's last day (31 Aug + 6 months = 28/29 Feb).
+  const lastDay = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+  d.setUTCDate(Math.min(day, lastDay) + days);
+  return d.toISOString().slice(0, 10);
+}
+
+function ruleHolds(
+  rule: RequirementRule,
+  answers: Record<string, unknown>,
+  today: string,
+): boolean {
+  const value = answers[rule.field];
+  switch (rule.type) {
+    case "same_value":
+      return (
+        String(value).trim().toUpperCase() ===
+        String(answers[rule.sameAs]).trim().toUpperCase()
+      );
+    case "date_on_or_after":
+      return (
+        String(value).slice(0, 10) >=
+        addToIsoDate(String(answers[rule.after]), rule.minMonths ?? 0, rule.minDays ?? 0)
+      );
+    case "date_not_past":
+      return String(value).slice(0, 10) >= today;
+    case "date_not_future":
+      return String(value).slice(0, 10) <= today;
+  }
+}
+
 export const requirementDefinitionSchema = z
   .object({
     schemaVersion: z.literal(1),
     serviceCode: z.string().min(1).max(100),
     title: z.string().min(1).max(200),
     questions: z.array(questionSchema).max(200),
+    rules: z.array(ruleSchema).max(50).optional(),
   })
   .strict()
   .superRefine((definition, ctx) => {
@@ -472,6 +552,26 @@ export const requirementDefinitionSchema = z
         });
       }
     }
+
+    // Rules must name real questions of a type they can compare.
+    (definition.rules ?? []).forEach((rule, index) => {
+      for (const field of ruleFields(rule)) {
+        const type = typeById.get(field);
+        if (!type) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["rules", index],
+            message: `Rule references unknown question '${field}'.`,
+          });
+        } else if (rule.type !== "same_value" && type !== "date") {
+          ctx.addIssue({
+            code: "custom",
+            path: ["rules", index],
+            message: `Rule '${rule.type}' needs date questions; '${field}' is '${type}'.`,
+          });
+        }
+      }
+    });
   });
 
 export type RequirementDefinition = z.infer<typeof requirementDefinitionSchema>;
@@ -491,7 +591,9 @@ export type ValidationErrorCode =
   | "INVALID_DATE_RANGE"
   | "INVALID_COUNTRY"
   | "INVALID_FILE_COUNT"
-  | "UNAUTHORIZED_FILE";
+  | "UNAUTHORIZED_FILE"
+  | "NOT_ACCEPTED"
+  | "RULE_FAILED";
 
 export type ValidationIssue = {
   field: string;
@@ -599,6 +701,8 @@ export async function validateAnswers(
   context: {
     caseId?: string;
     fileLookup?: FileLookup;
+    /** YYYY-MM-DD used by date_not_past / date_not_future. Defaults to today (UTC). */
+    today?: string;
   } = {},
 ): Promise<{
   valid: boolean;
@@ -693,6 +797,19 @@ export async function validateAnswers(
     cleanAnswers[question.id] = checked.data;
   }
 
+  // Cross-field rules, only on answers that are visible and valid, and not
+  // on a field that already has a problem.
+  const today = context.today ?? new Date().toISOString().slice(0, 10);
+  const flagged = new Set(issues.map((i) => i.field));
+  for (const rule of definition.rules ?? []) {
+    if (flagged.has(rule.field)) continue;
+    if (!ruleFields(rule).every((f) => f in cleanAnswers)) continue;
+    if (!ruleHolds(rule, cleanAnswers, today)) {
+      issues.push({ field: rule.field, code: "RULE_FAILED", message: rule.message });
+      flagged.add(rule.field);
+    }
+  }
+
   return {
     valid: issues.length === 0,
     issues,
@@ -771,6 +888,9 @@ function checkQuestion(
     case "boolean": {
       if (typeof value !== "boolean") {
         return fail("INVALID_TYPE", "Expected a boolean.");
+      }
+      if (question.mustBeTrue && value !== true) {
+        return fail("NOT_ACCEPTED", "You need to confirm this to continue.");
       }
       return { issues: [], data: value };
     }

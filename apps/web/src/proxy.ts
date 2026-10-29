@@ -1,8 +1,10 @@
 // Next.js 16 "proxy" (formerly middleware). Runs before matching requests.
-// Its only job: refresh the Supabase session and write the refreshed auth
-// cookies, which Server Components can't do themselves (cookies are read-only
-// there — see lib/supabase/server.ts). Authorization still happens on the
-// server in each page/action via requireUser(); this is not an auth gate.
+// 1. Refreshes the Supabase session and writes the refreshed auth cookies,
+//    which Server Components can't do themselves (see lib/supabase/server.ts).
+// 2. Navigation convenience: signed-out visitors to account pages go to
+//    sign-in (and come back afterwards); signed-in users skip sign-in/sign-up.
+// Real authorization still happens on the server in every page and action
+// (requireUser / requireStaff); this is not a security boundary.
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 
@@ -31,9 +33,38 @@ export async function proxy(request: NextRequest) {
   // Don't put code between createServerClient and this call: it is what
   // triggers the token refresh. getClaims() verifies the JWT locally when the
   // project uses asymmetric keys, so it's cheaper than getUser().
-  await supabase.auth.getClaims();
+  const { data } = await supabase.auth.getClaims();
+  const signedIn = !!data?.claims;
+  const { pathname, search } = request.nextUrl;
+
+  if (!signedIn && PROTECTED_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/sign-in";
+    url.search = `?next=${encodeURIComponent(pathname + search)}`;
+    return redirectKeepingCookies(url, response);
+  }
+
+  if (signedIn && SIGNED_OUT_ONLY.includes(pathname)) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/dashboard";
+    url.search = "";
+    return redirectKeepingCookies(url, response);
+  }
 
   return response;
+}
+
+/** Pages that need an account. */
+const PROTECTED_PREFIXES = ["/dashboard", "/cases", "/messages", "/account", "/org", "/admin", "/staff-verification"];
+
+/** Pages that make no sense once signed in. */
+const SIGNED_OUT_ONLY = ["/sign-in", "/sign-up"];
+
+/** A redirect must carry any refreshed session cookies, or the user is signed out. */
+function redirectKeepingCookies(url: URL, from: NextResponse) {
+  const redirect = NextResponse.redirect(url);
+  from.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
+  return redirect;
 }
 
 export const config = {

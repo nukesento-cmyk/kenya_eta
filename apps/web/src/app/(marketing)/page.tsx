@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import Link from "next/link";
+import { StartApplicationLink } from "@/components/account-nav";
 import { getActiveBrand } from "@/lib/brand-resolver";
 
 export default async function LandingPage() {
@@ -10,16 +12,22 @@ export default async function LandingPage() {
         <h1 className="text-4xl md:text-5xl font-semibold tracking-tight">
           {config.heroHeadline}
         </h1>
-        <p className="mt-4 text-lg text-[var(--color-muted)]">
+        <p className="mt-4 text-lg text-[var(--color-muted-fg)]">
           {config.heroSubheadline}
         </p>
         <div className="mt-8 flex gap-3 justify-center">
-          <Link
-            href="/sign-up"
-            className="px-5 py-2.5 rounded-md bg-[var(--color-primary)] text-[var(--color-primary-fg)] font-medium"
+          <Suspense
+            fallback={
+              <Link
+                href="/sign-up"
+                className="px-5 py-2.5 rounded-md bg-[var(--color-primary)] text-[var(--color-primary-fg)] font-medium"
+              >
+                Start your application
+              </Link>
+            }
           >
-            Start your application
-          </Link>
+            <StartApplicationLink className="px-5 py-2.5 rounded-md bg-[var(--color-primary)] text-[var(--color-primary-fg)] font-medium" />
+          </Suspense>
           <Link
             href="/how-it-works"
             className="px-5 py-2.5 rounded-md border border-[var(--color-primary)] font-medium"
@@ -54,7 +62,7 @@ export default async function LandingPage() {
       {config.features.showPricingTable && (
         <section className="max-w-4xl mx-auto px-4 py-16 text-center">
           <h2 className="text-2xl font-semibold">Simple pricing</h2>
-          <p className="mt-2 text-[var(--color-muted)]">
+          <p className="mt-2 text-[var(--color-muted-fg)]">
             Government fees are separate and paid through the official portal.
           </p>
           <Link

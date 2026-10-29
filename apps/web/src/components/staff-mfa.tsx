@@ -24,12 +24,18 @@ export function StaffMfa() {
 
   useEffect(() => {
     const supabase = createSupabaseBrowserClient();
+    // React may run this effect twice (Strict Mode in development, or a quick
+    // remount). Only the latest run may update the screen.
+    let cancelled = false;
+    const show = (next: State) => {
+      if (!cancelled) setState(next);
+    };
     (async () => {
       const { data, error } = await supabase.auth.mfa.listFactors();
-      if (error) return setState({ kind: "error", message: error.message });
+      if (error) return show({ kind: "error", message: error.message });
 
       const verified = data.totp.find((f) => f.status === "verified");
-      if (verified) return setState({ kind: "verify", factorId: verified.id });
+      if (verified) return show({ kind: "verify", factorId: verified.id });
 
       // Clear half-finished setups (e.g. the page was closed before a code
       // was entered) so enrolment can start fresh.
@@ -38,20 +44,26 @@ export function StaffMfa() {
           await supabase.auth.mfa.unenroll({ factorId: f.id });
         }
       }
+      if (cancelled) return;
+      // Friendly names must be unique per user; a unique one means an
+      // overlapping run (or a leftover setup) can never block enrolment.
       const enrolled = await supabase.auth.mfa.enroll({
         factorType: "totp",
-        friendlyName: "eTAhelp staff",
+        friendlyName: `eTAhelp staff ${new Date().toISOString()} ${Math.random().toString(36).slice(2, 8)}`,
       });
       if (enrolled.error) {
-        return setState({ kind: "error", message: enrolled.error.message });
+        return show({ kind: "error", message: enrolled.error.message });
       }
-      setState({
+      show({
         kind: "enroll",
         factorId: enrolled.data.id,
         qrCode: enrolled.data.totp.qr_code,
         secret: enrolled.data.totp.secret,
       });
     })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   async function submit(e: React.FormEvent) {

@@ -10,7 +10,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "db:seed:users": "node --env-file=.env.local scripts/seed-users.mjs",
+    "staff-code": "node --env-file=.env.local scripts/staff-code.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

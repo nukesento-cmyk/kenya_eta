@@ -17,7 +17,7 @@ export default function StaffVerificationPage() {
   return (
     <div>
       <h1 className="text-2xl font-semibold">Staff verification</h1>
-      <p className="mt-2 text-sm text-[var(--color-muted)]">
+      <p className="mt-2 text-sm text-[var(--color-muted-fg)]">
         Staff accounts need a code from an authenticator app (Google Authenticator,
         1Password, Authy…) every time you sign in.
       </p>

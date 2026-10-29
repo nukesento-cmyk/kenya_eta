@@ -44,7 +44,7 @@ async function CheckoutContent({
           <p className="text-2xl font-semibold">
             {formatMoney(price.amountMinor, price.currency)}
           </p>
-          <p className="text-xs text-[var(--color-muted)]">
+          <p className="text-xs text-[var(--color-muted-fg)]">
             eTAhelp service fee only. Government eTA fees are paid separately
             on the official Kenya eTA portal.
           </p>
@@ -56,6 +56,16 @@ async function CheckoutContent({
       {canPay ? (
         <form action={startCheckoutAction}>
           <input type="hidden" name="caseId" value={id} />
+          <label className="flex items-start gap-2 text-sm mb-3">
+            <input name="acceptTerms" type="checkbox" required className="mt-1" />
+            <span>
+              I agree to the{" "}
+              <Link href="/terms" target="_blank" className="underline">
+                Terms of Service and refund policy
+              </Link>
+              , and understand eTAhelp does not issue eTAs or guarantee approval.
+            </span>
+          </label>
           <button
             type="submit"
             className="w-full px-4 py-2 rounded-md bg-[var(--color-primary)] text-[var(--color-primary-fg)] font-medium"
@@ -64,7 +74,7 @@ async function CheckoutContent({
           </button>
         </form>
       ) : (
-        <p className="text-sm text-[var(--color-muted)]">
+        <p className="text-sm text-[var(--color-muted-fg)]">
           {answersComplete
             ? "This case can't be paid right now."
             : "Answer all required questions and upload your documents first."}{" "}
@@ -88,7 +98,7 @@ export default function CheckoutPage({
     <div>
       <PageHeader title="Pay for assistance" />
       <Suspense
-        fallback={<p className="text-sm text-[var(--color-muted)]">Loading…</p>}
+        fallback={<p className="text-sm text-[var(--color-muted-fg)]">Loading…</p>}
       >
         <CheckoutContent params={params} searchParams={searchParams} />
       </Suspense>

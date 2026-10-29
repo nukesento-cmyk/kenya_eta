@@ -24,6 +24,8 @@ export interface CreateOrderInput {
   serviceCode?: string;
   customerEmail: string;
   returnUrl: string;
+  /** Terms + refund policy version the traveler agreed to at checkout. */
+  termsVersion: string;
 }
 
 /** Case statuses from which a traveler may start (or retry) payment. */
@@ -140,6 +142,7 @@ export async function createOrderAndCheckout(input: CreateOrderInput) {
         currency,
         provider: "paystack",
         reference,
+        termsVersion: input.termsVersion,
       })
       .returning({ id: orders.id, reference: orders.reference });
 

@@ -30,7 +30,7 @@ export default function DashboardPage() {
       />
       <section>
         <h2 className="text-lg font-semibold mb-3">Recent cases</h2>
-        <Suspense fallback={<p className="text-sm text-[var(--color-muted)]">Loading cases…</p>}>
+        <Suspense fallback={<p className="text-sm text-[var(--color-muted-fg)]">Loading cases…</p>}>
           <DashboardContent />
         </Suspense>
       </section>

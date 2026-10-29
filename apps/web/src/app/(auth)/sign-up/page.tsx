@@ -53,6 +53,20 @@ export default function SignUpPage({
             className="mt-1 w-full px-3 py-2 rounded-md border border-input bg-background"
           />
         </label>
+        <label className="flex items-start gap-2 text-sm">
+          <input name="acceptTerms" type="checkbox" required className="mt-1" />
+          <span>
+            I agree to the{" "}
+            <Link href="/terms" target="_blank" className="text-primary underline">
+              Terms of Service
+            </Link>{" "}
+            and{" "}
+            <Link href="/privacy" target="_blank" className="text-primary underline">
+              Privacy Notice
+            </Link>
+            .
+          </span>
+        </label>
         <button
           type="submit"
           className="w-full px-4 py-2 rounded-md bg-primary text-primary-foreground font-medium"

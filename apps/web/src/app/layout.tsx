@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { getActiveBrand } from "@/lib/brand-resolver";
 import { BrandProvider } from "@/components/brand-provider";
+import { getThemeColors } from "@/features/settings/theme";
+import { SharedAppFooter } from "@/components/shared-app-footer";
 import "./globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -23,16 +25,21 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   const brand = await getActiveBrand();
+  // Brand defaults plus any changes saved on /admin/appearance (validated
+  // hex colours only, so they're safe to put in a style tag).
+  const colors = await getThemeColors();
 
-  // Inject brand tokens as CSS variables — pages consume via Tailwind
+  // Inject brand tokens as CSS variables — pages consume via Tailwind.
+  // --color-muted is for backgrounds/borders; text uses --color-muted-fg.
   const style = `
     :root {
-      --color-primary: ${brand.config.colors.primary};
-      --color-primary-fg: ${brand.config.colors.primaryForeground};
-      --color-accent: ${brand.config.colors.accent};
-      --color-bg: ${brand.config.colors.background};
-      --color-fg: ${brand.config.colors.foreground};
-      --color-muted: ${brand.config.colors.muted};
+      --color-primary: ${colors.primary};
+      --color-primary-fg: ${colors.primaryForeground};
+      --color-accent: ${colors.accent};
+      --color-bg: ${colors.background};
+      --color-fg: ${colors.foreground};
+      --color-muted: ${colors.muted};
+      --color-muted-fg: ${colors.mutedForeground};
       --font-family: ${brand.config.fontFamily}, system-ui, sans-serif;
     }
     body { font-family: var(--font-family); color: var(--color-fg); background: var(--color-bg); }
@@ -45,6 +52,8 @@ export default async function RootLayout({
       </head>
       <body>
         <BrandProvider config={brand.config}>{children}</BrandProvider>
+        {/* The same footer on every screen. */}
+        <SharedAppFooter />
       </body>
     </html>
   );

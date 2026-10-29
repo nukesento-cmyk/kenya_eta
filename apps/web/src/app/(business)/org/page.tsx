@@ -14,7 +14,7 @@ export default function OrgOverviewPage() {
           { label: "Plan", value: "Starter" },
         ].map((s) => (
           <div key={s.label} className="p-4 rounded-lg bg-[var(--color-muted)]">
-            <p className="text-sm text-[var(--color-muted)]">{s.label}</p>
+            <p className="text-sm text-[var(--color-muted-fg)]">{s.label}</p>
             <p className="text-2xl font-semibold mt-1">{s.value}</p>
           </div>
         ))}

@@ -1,6 +1,6 @@
 import { and, asc, count, eq, inArray, isNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { cases, profiles, serviceCatalog } from "@etahelp/db";
+import { cases, profiles, serviceCatalog, staffMembers } from "@etahelp/db";
 import { db } from "@/lib/db";
 import type { CaseStatus } from "@/features/cases/workflow";
 
@@ -30,7 +30,20 @@ export function isQueueFilter(value: string | undefined): value is QueueFilter {
 const assignee = alias(profiles, "assignee");
 const traveler = alias(profiles, "traveler");
 
-export async function listCaseQueue(filter: QueueFilter, opts: { mineOnly?: string } = {}) {
+/** Staff who can work on cases (their role can review), for the assign picker. */
+export async function listAssignableStaff() {
+  return db
+    .select({ userId: staffMembers.userId, email: profiles.email, fullName: profiles.fullName, role: staffMembers.role })
+    .from(staffMembers)
+    .innerJoin(profiles, eq(staffMembers.userId, profiles.id))
+    .where(inArray(staffMembers.role, ["admin", "reviewer"]))
+    .orderBy(asc(profiles.email));
+}
+
+export async function listCaseQueue(
+  filter: QueueFilter,
+  opts: { mineOnly?: string; unassignedOnly?: boolean } = {},
+) {
   const statuses = [...QUEUE_FILTERS[filter].statuses];
   return db
     .select({
@@ -51,6 +64,7 @@ export async function listCaseQueue(filter: QueueFilter, opts: { mineOnly?: stri
         inArray(cases.status, statuses),
         isNull(cases.deletedAt),
         opts.mineOnly ? eq(cases.assignedToUserId, opts.mineOnly) : undefined,
+        opts.unassignedOnly ? isNull(cases.assignedToUserId) : undefined,
       ),
     )
     // Oldest untouched first: whoever has waited longest gets seen first.
