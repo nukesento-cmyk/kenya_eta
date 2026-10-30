@@ -6,11 +6,11 @@ Status key: ✅ done · 🟡 in progress · ⬜ not started
 
 ## Where we are
 
-The traveler flow and the staff operations loop work end to end in a real browser (`apps/web/e2e/traveler-journey.spec.ts` passes): sign-up → case → upload → Paystack checkout → webhook → paid → correction → approval → portal handoff → close, with staff two-factor sign-in. What's left in Phase 3 is running the failure scenarios by hand.
+The traveler flow and the staff operations loop work end to end in a real browser (`apps/web/e2e/traveler-journey.spec.ts` passes): sign-up → case → upload → Paystack checkout → webhook → paid → correction → approval → portal handoff → close, with staff two-factor sign-in. Phase 3's payment scenarios are all automated (`apps/web/e2e/payments.spec.ts`).
 
 ---
 
-## Phase 3: Prove the payment loop 🟡
+## Phase 3: Prove the payment loop ✅
 
 **Goal:** one traveler can go from sign-up to a paid case, and the system can't be tricked into marking an unpaid case as paid.
 
@@ -23,21 +23,26 @@ The traveler flow and the staff operations loop work end to end in a real browse
 | ✅ | `pnpm typecheck` and `pnpm test` pass | |
 | ✅ | Paystack test keys in `apps/web/.env.local` | |
 | ✅ | Checkout and receipt pages use the new order service | |
-| 🟡 | Run the five payment scenarios | 1 is automated in the browser test; 4 and 5 can be run with `scripts/send-test-webhook.mjs`; 2 and 3 need Paystack's test checkout |
+| ✅ | Run the five payment scenarios | All automated in `e2e/payments.spec.ts` with signed test webhooks, plus double payment (a replaced checkout paid late) |
 
 **Exit criteria:** each scenario behaves correctly in the test environment:
 
-1. ✅ Successful payment → order `paid`, case `in_progress`, receipt shown (browser test, confirmed by signed webhook).
-2. Failed card → order stays `pending`, case not advanced.
-3. Checkout abandoned → nothing paid; the traveler can retry.
-4. Same webhook delivered twice → one payment row, no double fulfilment.
-5. Amount mismatch → payment recorded as `failed`, `payment_amount_mismatch` event, order not paid.
+1. ✅ Successful payment → order `paid`, case `in_progress`, receipt shown.
+2. ✅ Failed card → order stays `pending`, case not advanced.
+3. ✅ Checkout abandoned → nothing paid; the traveler can retry, and the new checkout replaces the old one.
+4. ✅ Same webhook delivered twice → one payment row, no double fulfilment.
+5. ✅ Amount mismatch → payment recorded as `failed`, `payment_amount_mismatch` event, order not paid.
+6. ✅ Double payment (an old, replaced checkout paid after another) → not fulfilled twice; `payment_needs_refund` event and a staff email. Staff refund it from the case page (**Duplicate payments**); the traveler is told it was the duplicate that was refunded.
+
+Still worth doing once by hand in Paystack's test checkout: pay with a test card that declines, then one that succeeds, to see Paystack's own screens.
 
 ---
 
 ## Next: Launch readiness for individual travelers ⬜
 
 **Goal:** real travelers can safely pay real money.
+
+Everything left for launch, with who does it, is in **`docs/runbooks/launch-checklist.md`**.
 
 **Product**
 - ✅ Staff review queue in `/admin`: queue tabs, assign to me, document viewing, request corrections, move cases through `under_review` → `ready_for_handoff` → `handed_off` → `completed`, cancel with reason. All rules in `features/cases/workflow.ts`.
@@ -60,7 +65,12 @@ The traveler flow and the staff operations loop work end to end in a real browse
 - Ask the adviser to confirm the questionnaire against the current official form before launch (the portal can change), including whether gender, occupation or previous travel history are also required.
 - ✅ Case workspace redesign: inside a case the sidebar becomes the case's own section tree (Overview, Personal details, Passport, Travel details → Purpose / Arrival & departure / Accommodation, Supporting documents, Review & confirmation) with progress, status marks from live validation, conditional sections and a drawer on phones. Answers are kept while moving between sections and saved on leaving one. One configuration per service tier (`apps/web/src/lib/workflow/config.ts`) drives the same components. New parent navigation (Overview, Create Case with the three services, My Cases, Support & Messages, Settings), a service-picker Create Case page, a Support & Messages inbox, Help and Official Resources pages, and one footer on every screen.
 - Give the three tiers genuinely different sections once their questionnaires differ (today they share the Kenya eTA questions; only the wording on the review step differs).
+- ✅ Public site: a three-zone header (menus left and right, the logo centred with the tagline) with dropdowns for How it works, Pricing, Help and About, and a "Menu" drawer on phones; a full home page (steps, benefits, prices, what we do and don't, questions); sectioned How it works, Pricing and About pages; Contact (form to the team inbox, rate-limited), FAQ, Refund & cancellation and Cookie pages; branded 404, error, loading and "no access" screens.
+- ✅ Email addresses: support, privacy, contact-form and team-alert addresses default from `.env` and admins can change them on **Staff → Email addresses** (audited). Everyone can change their own sign-in email from Settings, confirmed by email.
+- ✅ Responsive staff area: drawer menu on phones and tablets, and tables that become labelled cards. The staff case page itself still needs a check on phones.
+- ✅ Guides (blog) and search: answer-first MDX posts in `apps/web/content/blog/{traveler,business}` with a required answer box, TL;DR, one common-mistake callout, category, tags and related posts, enforced at build time (posts must also link to two other posts and a product page, and never name a brand). Index by category; related posts scored by category and tags; "What to do next" card per brand. A **Writer** staff role previews drafts; publishing is a pull request an admin approves (see `docs/blog-writing.md`). SEO/GEO/AEO: title template and canonical URLs, sitemap, robots.txt (AI crawlers allowed on public pages), `/llms.txt`, noindex on private areas, and structured data (WebSite, Organization, BlogPosting, FAQPage, BreadcrumbList). Six starter posts are drafts awaiting review.
 - ✅ Case assignment: admins assign any case to an admin or reviewer from the case page (reviewers can still take a case themselves). The assignee is emailed, the queue has Everyone's / Assigned to me / Unassigned views, and each assignment is in the audit log.
+- ✅ System status page for admins (`/admin/system`) and a public health check (`/api/health`) for uptime monitoring. **Before launch:** open System status on production and fix everything it flags; point an uptime monitor at `/api/health`.
 - ✅ Audit log for admins (`/admin/audit`): case decisions, refunds, staff and role changes, data exports and deletions, retention purges and settings, filterable by category. Staff now open documents through `/admin/documents/[id]`, which records every view and issues a 60-second link (instead of 5-minute links for every document on page load).
 - ✅ Two-factor sign-in for staff (authenticator app, TOTP). Every staff page and action requires it; first visit walks through setup. Enable TOTP in the hosted Supabase project before launch.
 - ✅ Uploads are checked by their actual content (PDF/PNG/JPEG file signatures) and real size, not the browser's claim; rejected files are deleted. No new uploads once a case is locked.
@@ -129,6 +139,7 @@ Fix these before launch. Most are small.
 | Low | Vision doc still says Stripe in the architecture and security sections | Update to Paystack |
 | ✅ Fixed | Empty placeholder files (`confirm-dialog.tsx`, `price-breakdown.tsx`, `brand/src/types.ts`, `defaults.ts`, `seeds/visitke.ts`) and components replaced by the case workspace (`requirement-form.tsx`, `document-uploader.tsx`, `public-footer.tsx`) | Deleted |
 | ✅ Fixed | `.gitignore` ended with a rule that ignored `.env.example` and two rules run together | Repaired |
+| Low | `apps/web/src/components/public-nav.tsx` is no longer used | Delete it |
 | Low | Flutterwave webhook is a stub that only logs | Leave unrouted until a second provider is actually needed |
 
 

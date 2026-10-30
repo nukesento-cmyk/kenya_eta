@@ -1,5 +1,5 @@
 import { test, expect, type Browser, type Page } from "@playwright/test";
-import { createCase, outboxStatus, signUp, signUpStaff, staffRole, uniqueEmail } from "./helpers";
+import { createCase, outboxStatus, signUp, signUpStaff, staffRole, uniqueEmail, withDb } from "./helpers";
 
 /**
  * Each staff role sees only what its job needs. The menu, the case page and
@@ -39,12 +39,24 @@ test.describe.serial("staff roles", () => {
 
     await page.goto("/admin/payments");
     await expect(page.getByRole("heading", { name: "Payments" })).toBeVisible();
-    await page.goto("/admin/staff");
-    await expect(page).toHaveURL(/\/dashboard/);
-    await page.goto("/admin/appearance");
-    await expect(page).toHaveURL(/\/dashboard/);
-    await page.goto("/admin/audit");
-    await expect(page).toHaveURL(/\/dashboard/);
+    // Pages outside their role say so, instead of silently bouncing them.
+    for (const path of ["/admin/staff", "/admin/appearance", "/admin/emails", "/admin/audit", "/admin/system"]) {
+      await page.goto(path);
+      await expect(page).toHaveURL(/\/admin\/no-access/);
+    }
+    await expect(page.getByRole("heading", { name: "You don't have access to that page" })).toBeVisible();
+    await expect(page.getByText("Finance", { exact: true }).first()).toBeVisible();
+
+    // On a phone the staff menu is a drawer behind a menu button.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/admin/payments");
+    await expect(page.getByRole("navigation", { name: "Staff" })).not.toBeInViewport();
+    await page.getByRole("button", { name: "Open staff menu" }).click();
+    await page.getByRole("navigation", { name: "Staff" }).getByRole("link", { name: "Overview" }).click();
+    await expect(page).toHaveURL(/\/admin$/);
+    await expect(page.getByRole("navigation", { name: "Staff" })).not.toBeInViewport();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await page.setViewportSize({ width: 1280, height: 720 });
   });
 
   test("support: answers and messages, but no documents or payments", async ({ browser }) => {
@@ -60,7 +72,7 @@ test.describe.serial("staff roles", () => {
     await expect(page.getByRole("button", { name: "Refund the full service fee" })).toHaveCount(0);
 
     await page.goto("/admin/payments");
-    await expect(page).toHaveURL(/\/dashboard/);
+    await expect(page).toHaveURL(/\/admin\/no-access/);
   });
 
   test("admin: manages staff, but not their own role", async ({ browser }) => {
@@ -76,6 +88,20 @@ test.describe.serial("staff roles", () => {
     await page.goto(`/admin/cases/${caseId}`);
     await page.getByLabel("Assign to").selectOption({ label: `E2E reviewer (${reviewerEmail})` });
     await page.getByRole("button", { name: "Assign", exact: true }).click();
+    // Check the saved assignment itself (slow on a busy dev server), then the page.
+    await expect
+      .poll(
+        () =>
+          withDb(async (sql) => {
+            const [row] = await sql<{ email: string | null }[]>`
+              select p.email from cases c left join profiles p on p.id = c.assigned_to_user_id
+              where c.id = ${caseId}`;
+            return row?.email ?? null;
+          }),
+        { timeout: 45_000 },
+      )
+      .toBe(reviewerEmail);
+    await page.reload();
     await expect(page.getByText(`Assigned: ${reviewerEmail}`)).toBeVisible();
     await expect.poll(() => outboxStatus(caseId, "case_assigned"), { timeout: 15_000 }).toBe("sent");
     await other.goto("/admin/cases?filter=unpaid&mine=1");
@@ -103,6 +129,12 @@ test.describe.serial("staff roles", () => {
     await page.getByRole("navigation", { name: "Audit categories" }).getByRole("link", { name: "Staff" }).click();
     await expect(page.getByRole("row", { name: new RegExp(`Changed a staff role.*${reviewerEmail}`) })).toBeVisible();
 
+    // System status runs its checks; the public health check answers.
+    await nav.getByRole("link", { name: "System status" }).click();
+    await expect(page.getByRole("heading", { name: "Operations" })).toBeVisible();
+    await expect(page.getByText("Connected.")).toBeVisible();
+    expect((await page.request.get("/api/health")).status()).toBe(200);
+
     // Appearance: unreadable colours can't be saved.
     await nav.getByRole("link", { name: "Appearance" }).click();
     await expect(page).toHaveURL(/\/admin\/appearance/);
@@ -115,5 +147,38 @@ test.describe.serial("staff roles", () => {
     // The reviewer's menu and powers follow the new role.
     await other.goto(`/admin/cases/${caseId}`);
     await expect(other.getByText("Your role can't open traveler documents.")).toBeVisible();
+  });
+
+  test("admin: sets the site's email addresses, and can go back to .env", async ({ browser }) => {
+    const page = await newPage(browser);
+    await signUpStaff(page, "admin");
+    const desk = `desk-${Date.now()}@etahelp.example`;
+    try {
+      await page.getByRole("navigation", { name: "Staff" }).getByRole("link", { name: "Email addresses" }).click();
+      await expect(page).toHaveURL(/\/admin\/emails/);
+      await page.getByLabel("Support email", { exact: true }).fill(desk);
+      await page.getByRole("button", { name: "Save addresses" }).click();
+      await expect(page.getByRole("main").getByRole("status")).toContainText("Saved", { timeout: 30_000 });
+      await expect(page.getByLabel("Support email", { exact: true })).toHaveValue(desk);
+
+      // The public pages use it straight away.
+      await page.goto("/contact");
+      await expect(page.getByRole("link", { name: desk })).toBeVisible();
+
+      // Clearing the field returns to the .env default.
+      await page.goto("/admin/emails");
+      await page.getByLabel("Support email", { exact: true }).fill("");
+      await page.getByRole("button", { name: "Save addresses" }).click();
+      await expect(page.getByRole("main").getByRole("status")).toContainText("Saved", { timeout: 30_000 });
+      await page.goto("/contact");
+      await expect(page.getByRole("link", { name: desk })).toHaveCount(0);
+
+      const changes = await withDb(
+        (sql) => sql`select 1 from audit_logs where action = 'settings.emails_changed' and metadata::text like ${"%" + desk + "%"}`,
+      );
+      expect(changes.length).toBe(2);
+    } finally {
+      await withDb((sql) => sql`delete from app_settings where key = 'support_email' and value = ${desk}`);
+    }
   });
 });

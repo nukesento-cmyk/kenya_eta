@@ -1,3 +1,4 @@
+import "./load-env"; // reads DATABASE_URL from apps/web/.env.local if not set
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { brands, brandDomains, serviceCatalog } from "./schema";

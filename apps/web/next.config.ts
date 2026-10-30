@@ -3,6 +3,11 @@ import { withSentryConfig } from "@sentry/nextjs/config";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
+  // Blog posts are read from content/blog at run time too (draft previews,
+  // sitemap), so ship them with the server code.
+  outputFileTracingIncludes: {
+    "/**": ["./content/blog/**/*"],
+  },
   partialPrefetching: true,
   turbopack: {
     rules: {

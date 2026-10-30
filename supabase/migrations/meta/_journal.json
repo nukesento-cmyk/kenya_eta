@@ -64,6 +64,27 @@
       "when": 1793286000000,
       "tag": "0008_documents_require_mfa",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1793339915073,
+      "tag": "0009_theme_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1793346887717,
+      "tag": "0010_app_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1793358642739,
+      "tag": "0011_writer_role",
+      "breakpoints": true
     }
   ]
 }

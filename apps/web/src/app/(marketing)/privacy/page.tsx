@@ -1,17 +1,19 @@
 import { getActiveBrand } from "@/lib/brand-resolver";
 import { LegalPage } from "@/components/legal-page";
+import { getEmailSettings } from "@/features/settings/emails";
 
 // Keep in step with the "eTAhelp — Privacy Notice and Terms of Service" doc,
 // and bump LEGAL_VERSION in src/lib/legal.ts whenever the wording changes.
-export default function PrivacyPage() {
+export default async function PrivacyPage() {
   const { config } = getActiveBrand();
+  const { privacy_email: privacyEmail } = await getEmailSettings();
   const name = config.displayName;
   return (
     <LegalPage title="Privacy Notice">
       <p>
         {name} is run by {config.legalEntity}, {config.companyAddress}. We are the
         data controller for the personal data described here. Contact us about your
-        data at <a href={`mailto:${config.supportEmail}`}>{config.supportEmail}</a>.
+        data at <a href={`mailto:${privacyEmail}`}>{privacyEmail}</a>.
       </p>
       <p>
         <strong>We are not the Government of Kenya.</strong> We don&apos;t issue eTAs,
@@ -57,6 +59,12 @@ export default function PrivacyPage() {
             <td>With your case</td>
           </tr>
           <tr>
+            <td>Contact form: your name, email and message</td>
+            <td>To answer you</td>
+            <td>Legitimate interests</td>
+            <td>Up to 30 days in our sending system, then in our support inbox only as long as needed to help you</td>
+          </tr>
+          <tr>
             <td>Technical: sign-in cookies, server logs, error reports</td>
             <td>To keep you signed in, secure the service and fix faults</td>
             <td>Legitimate interests</td>
@@ -66,7 +74,7 @@ export default function PrivacyPage() {
       </table>
       <p>
         We use only the cookies needed to keep you signed in: no advertising or
-        analytics cookies.
+        analytics cookies. Our <a href="/cookies">Cookie notice</a> lists them.
       </p>
 
       <h2>Who we share it with</h2>
@@ -99,7 +107,7 @@ export default function PrivacyPage() {
       </p>
       <p>
         A person reviews every case; we make no decisions about you by automated means
-        alone. For anything else, email <a href={`mailto:${config.supportEmail}`}>{config.supportEmail}</a>{" "}
+        alone. For anything else, email <a href={`mailto:${privacyEmail}`}>{privacyEmail}</a>{" "}
         from your account&apos;s address to use these rights. If you&apos;re unhappy, you
         can complain to the Office of the Data Protection Commissioner at{" "}
         <a href="https://www.odpc.go.ke">odpc.go.ke</a>.

@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
 import { requireStaffWithRole } from "@/lib/auth";
 import {
@@ -22,7 +23,9 @@ function formatMoney(amountMinor: number, currency: string) {
 
 async function Overview() {
   await connection();
-  const { role } = await requireStaffWithRole("cases.view");
+  const { role } = await requireStaffWithRole(null);
+  // Writers only have the blog.
+  if (!roleHas(role, "cases.view")) redirect("/admin/blog");
   const canPayments = roleHas(role, "payments.view");
   const [counts, totals] = await Promise.all([
     countCasesByFilter(),
@@ -31,7 +34,7 @@ async function Overview() {
 
   return (
     <div className="space-y-10">
-      <div className="grid md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
         {(Object.keys(QUEUE_FILTERS) as QueueFilter[]).map((key) => (
           <Link
             key={key}
@@ -50,7 +53,7 @@ async function Overview() {
           {totals.length === 0 ? (
             <p className="text-sm text-[var(--color-muted-fg)]">No payments yet.</p>
           ) : (
-            <div className="grid md:grid-cols-3 gap-4">
+            <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3">
               {totals.map((t) => (
                 <Link
                   key={t.currency}

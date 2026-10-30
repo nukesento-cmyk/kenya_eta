@@ -13,6 +13,7 @@ import {
 import { db } from "@/lib/db";
 import { getActiveBrand } from "@/lib/brand-resolver";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getEmailSettings } from "@/features/settings/emails";
 
 const LINK_SECONDS = 15 * 60;
 
@@ -115,7 +116,7 @@ export async function buildAccountExport(userId: string) {
   const { config } = getActiveBrand();
   return {
     exportedAt: new Date().toISOString(),
-    dataController: { name: config.legalEntity, contact: config.supportEmail },
+    dataController: { name: config.legalEntity, contact: (await getEmailSettings()).privacy_email },
     note: `Document download links expire ${LINK_SECONDS / 60} minutes after export. Staff internal notes are not included.`,
     profile,
     cases: caseRows.map((c) => ({

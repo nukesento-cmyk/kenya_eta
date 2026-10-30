@@ -135,3 +135,20 @@ export async function assignToAction(formData: FormData) {
   if (assignee && assignee !== user.id) queueCaseNotification(caseId, "case_assigned");
   back(caseId);
 }
+
+/** Refunds a duplicate payment (money received on a checkout that wasn't used). */
+export async function refundDuplicateAction(formData: FormData) {
+  const caseId = String(formData.get("caseId") ?? "");
+  const orderId = String(formData.get("orderId") ?? "");
+
+  const { user } = await requireStaffWithRole("payments.refund");
+  if (!(await getCaseForStaff(caseId))) back(caseId, "Case not found");
+
+  try {
+    await requestRefund({ caseId, actorUserId: user.id, reason: "Duplicate payment", orderId });
+  } catch (err) {
+    if (err instanceof RefundError) back(caseId, err.message);
+    throw err;
+  }
+  back(caseId);
+}

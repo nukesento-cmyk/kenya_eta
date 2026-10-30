@@ -31,7 +31,8 @@
 1. Merge to `staging`. CI must be green: typecheck, unit tests, build, end-to-end.
 2. Apply new migrations to staging (`supabase db push` against staging), then smoke-test: sign up, create a case, pay with a test card, approve as staff.
 3. Merge `staging` → `main`. Apply the same migrations to production **before** the new code needs them, then deploy.
-4. Watch Sentry for the first hour.
+4. Open **System status** (`/admin/system`) on the environment you just released and fix anything it flags.
+5. Watch Sentry for the first hour.
 
 ## Scheduled jobs
 

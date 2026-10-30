@@ -2,7 +2,7 @@ import type { BrandConfig } from "@etahelp/validation";
 
 export const etahelp: BrandConfig = {
   displayName: "eTAhelp",
-  tagline: "Kenya entry, simplified.",
+  tagline: "Your calm path to Kenya",
   legalEntity: "eTAhelp Ltd.",
   colors: {
     primary: "#1e3a5f",
@@ -16,9 +16,9 @@ export const etahelp: BrandConfig = {
   fontFamily: "Inter",
   logoUrl: "/brands/etahelp/logo.svg",
   faviconUrl: "/brands/etahelp/favicon.ico",
-  heroHeadline: "Apply for your Kenya eTA with confidence",
+  heroHeadline: "Kenya eTAs, done right — for travelers and the businesses that move them.",
   heroSubheadline:
-    "Guided preparation, document review, and payment in one place.",
+    "Prepare your application with a personalized checklist and human review. Or bring your agency, school or team onto one dashboard for every traveler, now in early access.",
   supportEmail: "support@etahelp.com",
   privacyPolicyUrl: "https://etahelp.com/privacy",
   termsUrl: "https://etahelp.com/terms",

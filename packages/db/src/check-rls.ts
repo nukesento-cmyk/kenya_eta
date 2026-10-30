@@ -2,6 +2,7 @@
 // Every new table must be locked down (see supabase/migrations/0004_enable_rls.sql):
 //   ALTER TABLE public.<name> ENABLE ROW LEVEL SECURITY;
 // Run: pnpm --filter @etahelp/db db:check-rls
+import "./load-env"; // reads DATABASE_URL from apps/web/.env.local if not set
 import postgres from "postgres";
 
 async function main() {

@@ -1,10 +1,13 @@
 import { getActiveBrand } from "@/lib/brand-resolver";
 import { LegalPage } from "@/components/legal-page";
+import { RefundTable } from "@/components/refund-table";
+import { getEmailSettings } from "@/features/settings/emails";
 
 // Keep in step with the "eTAhelp — Privacy Notice and Terms of Service" doc,
 // and bump LEGAL_VERSION in src/lib/legal.ts whenever the wording changes.
-export default function TermsPage() {
+export default async function TermsPage() {
   const { config } = getActiveBrand();
+  const { support_email: supportEmail } = await getEmailSettings();
   const name = config.displayName;
   return (
     <LegalPage title="Terms of Service">
@@ -42,22 +45,13 @@ export default function TermsPage() {
       <p>We may cancel a case that uses false information or someone else&apos;s documents.</p>
 
       <h2 id="refunds">Refund policy</h2>
-      <table>
-        <thead>
-          <tr><th>Situation</th><th>Refund</th></tr>
-        </thead>
-        <tbody>
-          <tr><td>You ask before our team starts reviewing your case</td><td>Full refund</td></tr>
-          <tr><td>We cancel your case, or can&apos;t deliver the service</td><td>Full refund</td></tr>
-          <tr><td>You were charged twice or the wrong amount</td><td>Full refund of the extra charge</td></tr>
-          <tr><td>You ask after our review has started</td><td>No refund</td></tr>
-          <tr><td>The Government refuses or delays your eTA</td><td>No refund: our service was delivered</td></tr>
-        </tbody>
-      </table>
+      <RefundTable />
       <p>
         Ask from your case page or at{" "}
-        <a href={`mailto:${config.supportEmail}`}>{config.supportEmail}</a>. Your bank
+        <a href={`mailto:${supportEmail}`}>{supportEmail}</a>. Your bank
         or mobile-money provider can take up to 10 business days to show a refund.
+        The full <a href="/refunds">Refund &amp; cancellation policy</a> explains how
+        it works.
       </p>
 
       <h2>Liability and law</h2>

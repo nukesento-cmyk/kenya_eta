@@ -115,6 +115,8 @@ After the first admin exists, manage staff from **Staff** in the staff area inst
 | Refunds | ✓ | | | ✓ |
 | Staff page: add, remove, change roles, reset authenticators | ✓ | | | |
 | Appearance page: site colours | ✓ | | | |
+| Email addresses page | ✓ | | | |
+| System status | ✓ | | | |
 | Audit log | ✓ | | | |
 
 The rules live in one place, `apps/web/src/lib/permissions.ts`; menus, pages and server actions all ask it. Each staff member sees their own list on the Overview page. Admins can't change their own role, and there is always at least one admin. Documents also need the authenticator-checked session at the storage level (`0008_documents_require_mfa.sql`), not just in the app. Travelers only ever see their own cases.
@@ -133,7 +135,10 @@ Put these in `apps/web/.env.local`. `.env*` files are git-ignored; never commit 
 | `ACTIVE_BRAND_SLUG` | no | `etahelp` (default) or `kenyaeta` |
 | `SMTP_URL` | no | Where emails are sent. Locally `smtp://127.0.0.1:54325`, then read them at http://127.0.0.1:54324. Unset = emails are printed to the server console |
 | `EMAIL_FROM` | no | Sender, e.g. `eTAhelp <help@yourdomain.com>` |
-| `STAFF_NOTIFY_EMAIL` | no | Team inbox for traveler activity on cases nobody is assigned to |
+| `STAFF_NOTIFY_EMAIL` | no | Team inbox for traveler activity on cases nobody is assigned to (default; admins can change it) |
+| `SUPPORT_EMAIL` | no | Support address shown across the site (default; falls back to the brand's) |
+| `PRIVACY_EMAIL` | no | Data-protection contact in the Privacy Notice (default; falls back to the support address) |
+| `CONTACT_INBOX_EMAIL` | no | Where contact-form messages go (default; falls back to the support address) |
 | `SUPABASE_SERVICE_ROLE_KEY` | for retention / upload cleanup | Server-only key that bypasses RLS. `supabase status` prints it. Never prefix with `NEXT_PUBLIC_` |
 | `CRON_SECRET` | for scheduled jobs | Random string; Vercel Cron sends it to `/api/cron/purge-documents` and `/api/cron/send-emails` |
 | `DOCUMENT_RETENTION_DAYS` | no | Days after a case closes before its documents and answers are deleted (default 30) |
@@ -214,9 +219,30 @@ The payment step stops at Paystack's hosted page (card entry is Paystack's job) 
 
 ## Operations
 
+- **System status** (`/admin/system`, admins): checks configuration (Paystack key mode, Supabase keys, email, scheduled jobs, Sentry, legal sign-off) and operations (database, questionnaire, prices, stuck or failed emails, refunds and duplicate payments needing attention). Look here first when something seems off, and before every release.
+- **Health check** (`/api/health`): 200 when the app and database answer, 503 otherwise. Point an uptime monitor at it.
+
 - [Environments and releasing](docs/runbooks/environments.md): local, CI, staging, production
 - [Backups and restore](docs/runbooks/backup-and-restore.md), including what to do if documents are lost
 - [Decisions](docs/decisions/), e.g. why documents aren't virus-scanned yet
+
+### Email addresses
+
+Every address the site shows or sends to has a default in `apps/web/.env.local`
+(`SUPPORT_EMAIL`, `PRIVACY_EMAIL`, `CONTACT_INBOX_EMAIL`, `STAFF_NOTIFY_EMAIL`).
+Admins can replace any of them on **Staff → Email addresses** (`/admin/emails`);
+clearing a field there goes back to the `.env` value, and every change is in
+the audit log. The sender (`EMAIL_FROM`) stays in `.env` only, because the email
+provider must verify it. Travelers and staff change their own sign-in email
+under **Settings**; it takes effect once they click the confirmation link.
+
+### Blog
+
+Posts are MDX files in `apps/web/content/blog/{traveler,business}`. The rules
+(answer box, TL;DR, one common-mistake callout, categories, links) are checked
+by `pnpm --filter web test` and again at build time. Writers get the **Writer**
+role (Staff page) to preview drafts; they publish through pull requests. See
+`docs/blog-writing.md`.
 
 ## Conventions
 

@@ -23,11 +23,12 @@ import {
 } from "@/features/cases/workflow";
 import { getProfileEmail, listAssignableStaff } from "@/features/admin/cases";
 import { getPaidOrderForCase } from "@/features/orders/service";
-import { getLatestRefundForCase } from "@/features/refunds/service";
+import { getLatestRefundForCase, listDuplicatePayments } from "@/features/refunds/service";
 import {
   assignAction,
   assignToAction,
   refundAction,
+  refundDuplicateAction,
   staffCaseAction,
   staffMessageAction,
 } from "./actions";
@@ -54,7 +55,7 @@ async function Detail({
   const canRefund = roleHas(role, "payments.refund");
   const canAssign = roleHas(role, "cases.assign");
 
-  const [events, messages, travelerEmail, assigneeEmail, paidOrder, docs, refund, assignable] =
+  const [events, messages, travelerEmail, assigneeEmail, paidOrder, docs, refund, assignable, duplicates] =
     await Promise.all([
       listCaseEvents(c.id),
       canReadMessages ? listCaseMessages(c.id, { includeInternal: true }) : Promise.resolve([]),
@@ -64,6 +65,7 @@ async function Detail({
       canDocs ? listDocumentsForCase(c.id) : Promise.resolve([]),
       getLatestRefundForCase(c.id),
       canAssign ? listAssignableStaff() : Promise.resolve([]),
+      roleHas(role, "payments.view") ? listDuplicatePayments(c.id) : Promise.resolve([]),
     ]);
   const refundOpen = !!refund && refund.status !== "failed";
 
@@ -74,7 +76,7 @@ async function Detail({
   const assignedToMe = c.assignedToUserId === user.id;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6 sm:space-y-8">
       <PageHeader
         title={`Case ${c.id.slice(0, 8)}`}
         description={`${travelerEmail ?? "Unknown traveler"} · ${c.serviceName ?? "No service tier"}`}
@@ -82,13 +84,13 @@ async function Detail({
       />
 
       {error && (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="text-sm text-red-700 break-words">
           {error}
         </p>
       )}
 
-      <section className="grid md:grid-cols-3 gap-6">
-        <div className="md:col-span-2 space-y-8">
+      <section className="grid grid-cols-1 gap-6 md:grid-cols-3 md:gap-8">
+        <div className="md:col-span-2 space-y-6 sm:space-y-8 min-w-0">
           <div>
             <h2 className="font-semibold mb-3">Answers</h2>
             {canAnswers ? (
@@ -109,14 +111,19 @@ async function Detail({
             ) : docs.length === 0 ? (
               <p className="text-sm text-[var(--color-muted-fg)]">No documents uploaded.</p>
             ) : (
-              <ul className="text-sm space-y-1">
+              <ul className="text-sm space-y-1.5">
                 {docs.map((d) => (
-                  <li key={d.id}>
+                  <li key={d.id} className="break-words">
                     {/* Each click is logged in the audit log. */}
-                    <a href={`/admin/documents/${d.id}`} target="_blank" rel="noreferrer" className="underline">
+                    <a
+                      href={`/admin/documents/${d.id}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="underline break-words"
+                    >
                       {d.originalName}
                     </a>{" "}
-                    <span className="text-[var(--color-muted-fg)]">
+                    <span className="text-[var(--color-muted-fg)] whitespace-nowrap">
                       · {d.status.replace(/_/g, " ")} · {Math.ceil(d.sizeBytes / 1024)} KB
                     </span>
                   </li>
@@ -148,11 +155,11 @@ async function Detail({
                   placeholder="Write to the traveler, or tick 'internal note'"
                   className="w-full px-3 py-2 rounded-md border border-[var(--color-muted)] text-sm"
                 />
-                <div className="flex items-center justify-between">
+                <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
                   <label className="text-xs flex items-center gap-2">
                     <input type="checkbox" name="internal" /> Internal note (staff only)
                   </label>
-                  <button className="px-3 py-1.5 rounded-md border border-[var(--color-primary)] text-sm">
+                  <button className="px-3 py-1.5 rounded-md border border-[var(--color-primary)] text-sm sm:self-auto">
                     Send
                   </button>
                 </div>
@@ -161,12 +168,14 @@ async function Detail({
           </div>
         </div>
 
-        <aside className="space-y-6">
+        <aside className="space-y-6 min-w-0">
           <div className="space-y-2 text-sm">
             <h2 className="font-semibold">Details</h2>
-            <p>Payment: {paidOrder ? `paid (${paidOrder.reference})` : "not paid"}</p>
+            <p className="break-words">
+              Payment: {paidOrder ? `paid (${paidOrder.reference})` : "not paid"}
+            </p>
             {refund && (
-              <p>
+              <p className="break-words">
                 Refund: {refund.status.replace(/_/g, " ")}
                 {refund.status === "needs_attention" &&
                   " — Paystack needs the customer's account details; finish it in the Paystack dashboard"}
@@ -192,15 +201,48 @@ async function Detail({
                 </p>
               </form>
             )}
-            <p>Assigned: {assigneeEmail ?? "nobody"}</p>
+            {duplicates.length > 0 && (
+              <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50/60 p-3">
+                <p className="font-medium text-amber-900">Duplicate payments</p>
+                <p className="text-xs text-amber-900">
+                  The traveler paid more than once. Refund each extra payment; the case itself is unaffected.
+                </p>
+                <ul className="space-y-2">
+                  {duplicates.map((d) => (
+                    <li key={d.orderId} className="space-y-1 text-xs">
+                      <p className="break-all font-mono">{d.reference}</p>
+                      <p>
+                        {new Intl.NumberFormat("en-KE", { style: "currency", currency: d.currency }).format(d.amountMinor / 100)}
+                        {" · "}
+                        {d.status === "refunded"
+                          ? "refunded"
+                          : d.refundStatus && d.refundStatus !== "failed"
+                            ? `refund ${d.refundStatus.replace(/_/g, " ")}`
+                            : "not refunded yet"}
+                      </p>
+                      {canRefund && d.status === "cancelled" && (!d.refundStatus || d.refundStatus === "failed") && (
+                        <form action={refundDuplicateAction}>
+                          <input type="hidden" name="caseId" value={c.id} />
+                          <input type="hidden" name="orderId" value={d.orderId} />
+                          <button className="w-full sm:w-auto rounded-md border border-red-300 px-2 py-1 text-red-700">
+                            Refund this duplicate payment
+                          </button>
+                        </form>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <p className="break-words">Assigned: {assigneeEmail ?? "nobody"}</p>
             {canAssign ? (
-              <form action={assignToAction} className="flex gap-2 pt-1">
+              <form action={assignToAction} className="flex flex-col gap-2 pt-1 sm:flex-row">
                 <input type="hidden" name="caseId" value={c.id} />
                 <select
                   name="assignee"
                   aria-label="Assign to"
                   defaultValue={c.assignedToUserId ?? ""}
-                  className="app-input !min-h-9 !py-1 text-xs"
+                  className="app-input !min-h-9 !py-1 text-xs w-full sm:flex-1 sm:min-w-0"
                 >
                   <option value="">Unassigned</option>
                   {assignable.map((s) => (
@@ -210,7 +252,9 @@ async function Detail({
                     </option>
                   ))}
                 </select>
-                <button className="btn-secondary !min-h-9 !px-3 text-xs">Assign</button>
+                <button className="btn-secondary !min-h-9 !px-3 text-xs w-full sm:w-auto">
+                  Assign
+                </button>
               </form>
             ) : canReview && (
               <form action={assignAction}>

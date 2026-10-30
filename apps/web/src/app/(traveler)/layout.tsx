@@ -1,9 +1,14 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { connection } from "next/server";
+import { PageSkeleton } from "@/components/page-skeleton";
 import { requireUser } from "@/lib/auth";
 import { getStaffRole } from "@/lib/permissions";
 import { getActiveBrand } from "@/lib/brand-resolver";
 import { AppShell } from "@/components/app-shell";
+
+// Private or account pages: keep them out of search results.
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 async function AuthenticatedShell({ children }: { children: React.ReactNode }) {
   await connection(); // everything below is per request
@@ -26,7 +31,7 @@ async function AuthenticatedShell({ children }: { children: React.ReactNode }) {
 
 export default function TravelerLayout({ children }: { children: React.ReactNode }) {
   return (
-    <Suspense fallback={<div className="p-8 text-sm">Loading…</div>}>
+    <Suspense fallback={<PageSkeleton padded />}>
       <AuthenticatedShell>{children}</AuthenticatedShell>
     </Suspense>
   );

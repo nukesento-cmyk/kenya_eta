@@ -49,7 +49,7 @@ async function Queue({
             {QUEUE_FILTERS[f].label}
           </Link>
         ))}
-        <span className="ml-auto flex gap-1" aria-label="Whose cases">
+        <span className="flex w-full flex-wrap gap-1 sm:ml-auto sm:w-auto" aria-label="Whose cases">
           {(
             [
               ["all", "Everyone's"],

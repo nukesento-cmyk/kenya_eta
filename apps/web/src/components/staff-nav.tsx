@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Banknote, Brush, Contact, FolderOpen, LayoutDashboard, ScrollText, UserRound } from "lucide-react";
+import { Activity, AtSign, Banknote, Brush, Contact, FolderOpen, LayoutDashboard, Newspaper, ScrollText, UserRound } from "lucide-react";
 import { SIDE_NAV_ICON, sideNavItemClass } from "./side-nav";
 
 // Icons are picked here because components can't be passed from the server.
@@ -12,7 +12,10 @@ const ICONS = {
   payments: Banknote,
   staff: Contact,
   appearance: Brush,
+  emails: AtSign,
   audit: ScrollText,
+  system: Activity,
+  blog: Newspaper,
   own: UserRound,
 } as const;
 

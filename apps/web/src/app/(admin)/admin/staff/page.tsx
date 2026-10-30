@@ -51,8 +51,8 @@ async function Staff({
         </p>
       )}
 
-      <section className="overflow-x-auto">
-        <table className="w-full text-sm border-collapse">
+      <section className="md:overflow-x-auto">
+        <table className="stack-table w-full border-collapse text-sm">
           <thead>
             <tr className="border-b border-[var(--color-muted)] text-left">
               <th className="py-2 pr-4 font-medium">Person</th>
@@ -66,15 +66,15 @@ async function Staff({
               const isMe = s.userId === user.id;
               return (
                 <tr key={s.userId} className="border-b border-[var(--color-muted)] align-top">
-                  <td className="py-3 pr-4">
+                  <td data-label="Person" className="py-3 pr-4">
                     <p className="font-medium">{s.fullName ?? "—"}</p>
                     <p className="text-[var(--color-muted-fg)] break-all">{s.email}</p>
                   </td>
-                  <td className="py-3 pr-4">
+                  <td data-label="Role" className="py-3 pr-4">
                     {isMe ? (
                       <span>{ROLE_LABELS[s.role]} (you)</span>
                     ) : (
-                      <form action={setRoleAction} className="flex gap-2">
+                      <form action={setRoleAction} className="flex flex-wrap gap-2">
                         <input type="hidden" name="email" value={s.email} />
                         <RoleSelect value={s.role} label={`Role for ${s.email}`} />
                         <button className="px-3 py-1.5 rounded-md border border-[var(--color-primary)]">
@@ -83,8 +83,8 @@ async function Staff({
                       </form>
                     )}
                   </td>
-                  <td className="py-3 pr-4">{s.mfaReady ? "Set up" : "Not set up yet"}</td>
-                  <td className="py-3">
+                  <td data-label="Authenticator" className="py-3 pr-4">{s.mfaReady ? "Set up" : "Not set up yet"}</td>
+                  <td data-label="" className="py-3">
                     {!isMe && s.mfaReady && (
                       <form action={resetAuthenticatorAction}>
                         <input type="hidden" name="userId" value={s.userId} />

@@ -4,6 +4,7 @@
 //   pnpm --filter @etahelp/db db:grant-staff you@example.com admin
 //   pnpm --filter @etahelp/db db:grant-staff reviewer@example.com reviewer
 //   pnpm --filter @etahelp/db db:grant-staff someone@example.com none   # revoke
+import "./load-env"; // reads DATABASE_URL from apps/web/.env.local if not set
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { eq } from "drizzle-orm";

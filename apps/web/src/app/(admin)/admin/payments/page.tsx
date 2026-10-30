@@ -43,8 +43,8 @@ async function Payments({ searchParams }: { searchParams: Promise<{ filter?: str
           No payments here.
         </p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm border-collapse">
+        <div className="md:overflow-x-auto">
+          <table className="stack-table w-full border-collapse text-sm">
             <thead>
               <tr className="border-b border-[var(--color-muted)] text-left">
                 <th className="py-2 pr-4 font-medium">Date</th>
@@ -59,16 +59,16 @@ async function Payments({ searchParams }: { searchParams: Promise<{ filter?: str
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id} className="border-b border-[var(--color-muted)]">
-                  <td className="py-2 pr-4 whitespace-nowrap">
+                  <td data-label="Date" className="py-2 pr-4 whitespace-nowrap">
                     {r.createdAt.toLocaleDateString("en-KE", { timeZone: "Africa/Nairobi" })}
                   </td>
-                  <td className="py-2 pr-4 font-mono text-xs break-all">{r.reference}</td>
-                  <td className="py-2 pr-4 break-all">{r.travelerEmail}</td>
-                  <td className="py-2 pr-4">{r.serviceName ?? "—"}</td>
-                  <td className="py-2 pr-4 text-right whitespace-nowrap">
+                  <td data-label="Reference" className="py-2 pr-4 font-mono text-xs break-all">{r.reference}</td>
+                  <td data-label="Traveler" className="py-2 pr-4 break-all">{r.travelerEmail}</td>
+                  <td data-label="Service" className="py-2 pr-4">{r.serviceName ?? "—"}</td>
+                  <td data-label="Amount" className="py-2 pr-4 text-right whitespace-nowrap">
                     {formatMoney(r.amountMinor, r.currency)}
                   </td>
-                  <td className="py-2 pr-4">
+                  <td data-label="Status" className="py-2 pr-4">
                     {r.status}
                     {r.refundStatus && r.status !== "refunded" && (
                       <span className="block text-xs text-[var(--color-muted-fg)]">
@@ -76,7 +76,7 @@ async function Payments({ searchParams }: { searchParams: Promise<{ filter?: str
                       </span>
                     )}
                   </td>
-                  <td className="py-2">
+                  <td data-label="Case" className="py-2">
                     {r.caseId ? (
                       <Link href={`/admin/cases/${r.caseId}`} className="underline">
                         {r.caseId.slice(0, 8)}

@@ -1,10 +1,14 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { connection } from "next/server";
+import { PageSkeleton } from "@/components/page-skeleton";
 import { requireStaffWithRole } from "@/lib/auth";
 import { getActiveBrand } from "@/lib/brand-resolver";
 import { ROLE_LABELS, roleHas, type Permission } from "@/lib/permissions";
-import { StaffNav, type StaffNavIcon } from "@/components/staff-nav";
-import { SIDE_NAV_STATIC_PANEL, SideNavBrand, SideNavFooter } from "@/components/side-nav";
+import type { StaffNavIcon } from "@/components/staff-nav";
+import { StaffShell as StaffFrame } from "@/components/staff-shell";
+
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 // Each link only appears for roles that can use the page; the pages check
 // the permission again themselves.
@@ -14,32 +18,31 @@ const NAV: { href: string; label: string; icon: StaffNavIcon; permission: Permis
   { href: "/admin/payments", label: "Payments", icon: "payments", permission: "payments.view" },
   { href: "/admin/staff", label: "Staff", icon: "staff", permission: "staff.manage" },
   { href: "/admin/appearance", label: "Appearance", icon: "appearance", permission: "settings.manage" },
+  { href: "/admin/emails", label: "Email addresses", icon: "emails", permission: "settings.manage" },
   { href: "/admin/audit", label: "Audit log", icon: "audit", permission: "audit.view" },
+  { href: "/admin/system", label: "System status", icon: "system", permission: "settings.manage" },
+  { href: "/admin/blog", label: "Blog", icon: "blog", permission: "blog.preview" },
 ];
 
 async function StaffShell({ children }: { children: React.ReactNode }) {
   await connection();
-  const { user, role } = await requireStaffWithRole("cases.view");
+  const { user, role } = await requireStaffWithRole(null); // writers have no case access
   const { config } = getActiveBrand();
   return (
-    <div className="flex min-h-screen bg-[color-mix(in_srgb,var(--color-primary)_2%,var(--color-bg))]">
-      {/* Staff work on large screens, so the sidebar is always shown. */}
-      <aside className={SIDE_NAV_STATIC_PANEL}>
-        <SideNavBrand href="/admin" logoUrl={config.logoUrl} name={config.displayName} badge={ROLE_LABELS[role]} />
-        <StaffNav
-          items={NAV.filter((n) => roleHas(role, n.permission)).map(({ href, label, icon }) => ({ href, label, icon }))}
-          own={{ href: "/dashboard", label: "My own cases" }}
-        />
-        <SideNavFooter email={user.email} />
-      </aside>
-      <main className="max-w-6xl flex-1 p-8">{children}</main>
-    </div>
+    <StaffFrame
+      brand={{ name: config.displayName, logoUrl: config.logoUrl }}
+      role={ROLE_LABELS[role]}
+      email={user.email ?? ""}
+      items={NAV.filter((n) => roleHas(role, n.permission)).map(({ href, label, icon }) => ({ href, label, icon }))}
+    >
+      {children}
+    </StaffFrame>
   );
 }
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
-    <Suspense fallback={<div className="p-8 text-sm">Loading…</div>}>
+    <Suspense fallback={<PageSkeleton padded />}>
       <StaffShell>{children}</StaffShell>
     </Suspense>
   );

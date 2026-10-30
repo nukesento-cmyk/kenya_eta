@@ -30,7 +30,7 @@ export function CaseTable({
     );
   }
   return (
-    <table className="w-full text-sm">
+    <table className="stack-table w-full text-sm">
       <thead>
         <tr className="text-left border-b border-[var(--color-muted)]">
           <th className="py-2">Case</th>
@@ -44,7 +44,7 @@ export function CaseTable({
       <tbody>
         {rows.map((r) => (
           <tr key={r.id} className="border-b border-[var(--color-muted)] last:border-0">
-            <td className="py-3">
+            <td data-label="Case" className="py-3">
               <Link
                 href={`${hrefBase}/${r.id}`}
                 className="text-[var(--color-primary)] underline"
@@ -52,17 +52,17 @@ export function CaseTable({
                 {r.id.slice(0, 8)}
               </Link>
             </td>
-            {staffView && <td className="py-3">{r.travelerEmail ?? "—"}</td>}
-            <td className="py-3">{r.serviceName ?? "—"}</td>
-            <td className="py-3">
+            {staffView && <td data-label="Traveler" className="break-all py-3">{r.travelerEmail ?? "—"}</td>}
+            <td data-label="Service" className="py-3">{r.serviceName ?? "—"}</td>
+            <td data-label="Status" className="py-3">
               <StatusBadge status={r.status} />
             </td>
             {staffView && (
-              <td className="py-3 text-[var(--color-muted-fg)]">
+              <td data-label="Assigned" className="break-all py-3 text-[var(--color-muted-fg)]">
                 {r.assigneeEmail ?? "Unassigned"}
               </td>
             )}
-            <td className="py-3 text-[var(--color-muted-fg)]">
+            <td data-label={staffView ? "Last update" : "Created"} className="py-3 text-[var(--color-muted-fg)]">
               {new Date(
                 staffView && r.updatedAt ? r.updatedAt : r.createdAt,
               ).toLocaleDateString()}

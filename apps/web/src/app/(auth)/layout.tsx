@@ -1,5 +1,9 @@
+import type { Metadata } from "next";
 import { getActiveBrand } from "@/lib/brand-resolver";
 import Link from "next/link";
+
+// Private or account pages: keep them out of search results.
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 export default function AuthLayout({
   children,
@@ -9,7 +13,7 @@ export default function AuthLayout({
   const { config } = getActiveBrand();
   return (
     <div className="min-h-screen flex flex-col">
-      <header className="border-b border-[var(--color-muted)]">
+      <header>
         <div className="max-w-6xl mx-auto px-4 py-4">
           <Link href="/" className="flex items-center gap-2">
             <img src={config.logoUrl} alt={config.displayName} className="h-8" />

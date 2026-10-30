@@ -1,78 +1,286 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { Suspense } from "react";
 import Link from "next/link";
+import { ArrowRight, Landmark, ScrollText, ShieldCheck, Trash } from "lucide-react";
 import { StartApplicationLink } from "@/components/account-nav";
+import { ServiceCards } from "@/components/service-cards";
+import { HeroScene } from "@/components/home/hero-scene";
+import { LaneFork } from "@/components/home/lane-fork";
+import { Reveal } from "@/components/home/reveal";
+import { Scene } from "@/components/home/scene";
+import {
+  CaseListMock,
+  ChecklistMock,
+  DocumentMock,
+  ReviewMock,
+  TeamMock,
+  VolumeMock,
+} from "@/components/home/mockups";
 import { getActiveBrand } from "@/lib/brand-resolver";
+import { getEmailSettings } from "@/features/settings/emails";
+import { absoluteUrl } from "@/lib/site-url";
+import { jsonLd } from "@/lib/json-ld";
+
+// Home page, built from rev.md: one hero for both audiences, then the page
+// forks into two lanes (travelers / businesses), rejoins for pricing, and
+// ends at rest with trust signals and a final call to action.
+//
+// Photos: drop a file into apps/web/public/home/ with one of the names below
+// and it replaces the drawing in that scene (JPG, 4:3, about 1600×1200).
+// Business features are in early access, so that lane says so plainly.
+
+function photo(name: string) {
+  for (const ext of ["jpg", "webp", "png"]) {
+    if (existsSync(join(process.cwd(), "public", "home", `${name}.${ext}`))) return `/home/${name}.${ext}`;
+  }
+  return null;
+}
+
+const primary = "btn-primary px-6 motion-safe:hover:scale-[1.02]";
+
+function LaneTag({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="inline-flex items-center rounded-full border border-[var(--app-line-strong)] bg-[var(--color-bg)] px-3 py-1 text-xs font-medium uppercase tracking-[0.14em] text-[var(--color-muted-fg)]">
+      {children}
+    </span>
+  );
+}
 
 export default async function LandingPage() {
-  const { config } = await getActiveBrand();
+  const { config } = getActiveBrand();
+  const { support_email: supportEmail } = await getEmailSettings();
 
   return (
     <>
-      <section className="max-w-4xl mx-auto px-4 py-24 text-center">
-        <h1 className="text-4xl md:text-5xl font-semibold tracking-tight">
-          {config.heroHeadline}
-        </h1>
-        <p className="mt-4 text-lg text-[var(--color-muted-fg)]">
-          {config.heroSubheadline}
-        </p>
-        <div className="mt-8 flex gap-3 justify-center">
-          <Suspense
-            fallback={
-              <Link
-                href="/sign-up"
-                className="px-5 py-2.5 rounded-md bg-[var(--color-primary)] text-[var(--color-primary-fg)] font-medium"
-              >
-                Start your application
-              </Link>
-            }
-          >
-            <StartApplicationLink className="px-5 py-2.5 rounded-md bg-[var(--color-primary)] text-[var(--color-primary-fg)] font-medium" />
-          </Suspense>
-          <Link
-            href="/how-it-works"
-            className="px-5 py-2.5 rounded-md border border-[var(--color-primary)] font-medium"
-          >
-            How it works
-          </Link>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={jsonLd({
+          "@context": "https://schema.org",
+          "@type": "WebSite",
+          name: config.displayName,
+          url: absoluteUrl("/"),
+          description: config.metaDescription,
+        })}
+      />
+      {/* 1. Hero */}
+      <section aria-labelledby="hero-title" className="relative overflow-hidden">
+        <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 pb-16 pt-12 sm:px-8 lg:grid-cols-[1.05fr_1fr] lg:pb-24 lg:pt-20">
+          <Reveal immediate delay={0.3} distance={8} duration={0.5}>
+            <h1 id="hero-title" className="font-serif text-4xl font-semibold leading-[1.08] tracking-tight sm:text-5xl lg:text-[3.5rem]">
+              {config.heroHeadline}
+            </h1>
+            <p className="mt-6 max-w-xl text-lg leading-8 text-[var(--color-muted-fg)]">{config.heroSubheadline}</p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Suspense fallback={<Link href="/sign-up" className={primary}>Start my application</Link>}>
+                <StartApplicationLink className={primary} label="Start my application" />
+              </Suspense>
+              <a href="#for-businesses" className="btn-secondary px-6">
+                For businesses
+              </a>
+            </div>
+            <ul className="mt-8 space-y-2 text-sm text-[var(--color-muted-fg)]">
+              <li className="flex items-start gap-2.5">
+                <Landmark aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--color-primary)]" strokeWidth={1.75} />
+                <span>
+                  <strong className="font-medium text-[var(--color-fg)]">Not a government website.</strong> We assist with
+                  preparation; you submit on the official Kenya portal.
+                </span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <Trash aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--color-primary)]" strokeWidth={1.75} />
+                Your passport is deleted 30 days after case closure.
+              </li>
+              <li className="flex items-start gap-2.5">
+                <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--color-primary)]" strokeWidth={1.75} />
+                Pay only when your checklist is complete.
+              </li>
+            </ul>
+          </Reveal>
+          <HeroScene />
         </div>
       </section>
 
-      <section className="max-w-6xl mx-auto px-4 py-16 grid md:grid-cols-3 gap-6">
-        {[
-          {
-            title: "Guided preparation",
-            body: "Answer a few questions. We build the checklist for your case.",
-          },
-          {
-            title: "Document review",
-            body: "Optional human review catches issues before submission.",
-          },
-          {
-            title: "Track every step",
-            body: "See what's missing, what's done, and what's next.",
-          },
-        ].map((f) => (
-          <div key={f.title} className="p-6 rounded-lg bg-[var(--color-muted)]">
-            <h3 className="font-semibold">{f.title}</h3>
-            <p className="mt-2 text-sm text-[var(--color-fg)]/70">{f.body}</p>
+      {/* 2. The branch: two lanes */}
+      <section aria-label="Two ways to use eTAhelp" className="mx-auto max-w-6xl px-4 sm:px-8">
+        <LaneFork />
+        <div className="relative grid gap-16 pb-8 md:grid-cols-2 md:gap-x-20">
+          {/* Travelers */}
+          <div id="for-travelers" className="scroll-mt-28 border-l border-[var(--app-line-strong)] pl-6 md:border-0 md:pl-0">
+            <LaneTag>For travelers</LaneTag>
+            <h2 className="mt-5 font-serif text-3xl font-semibold tracking-tight sm:text-4xl">
+              For travelers who want it right the first time.
+            </h2>
+            <div className="mt-10 space-y-14">
+              <Scene
+                from="left"
+                title="A checklist built for your trip."
+                caption="Questions adapt to your purpose of travel, how you arrive and where you stay. No irrelevant questions, no surprises at the portal."
+                photo={photo("traveler-checklist")}
+                alt="A traveler on a train, filling in their checklist on a phone"
+              >
+                <ChecklistMock />
+              </Scene>
+              <Scene
+                from="left"
+                title="Documents checked before you submit."
+                caption="Wrong file types, oversized and unreadable files are caught as you upload. On the Assisted tier, a reviewer also catches blurry scans and missing pages."
+                photo={photo("traveler-documents")}
+                alt="A passport photo page next to a laptop showing a checked upload"
+              >
+                <DocumentMock />
+              </Scene>
+              <Scene
+                from="left"
+                title="A human review when you need it."
+                caption="At the Assisted tier, a trained reviewer flags issues and asks for fixes before you submit."
+                photo={photo("traveler-review")}
+                alt="A reviewer at a desk with a headset, looking at a case"
+              >
+                <ReviewMock />
+              </Scene>
+            </div>
+            <div className="mt-12">
+              <Suspense fallback={<Link href="/sign-up" className={primary}>Start my application</Link>}>
+                <StartApplicationLink className={primary} label="Start my application" />
+              </Suspense>
+            </div>
           </div>
-        ))}
+
+          {/* Businesses */}
+          <div id="for-businesses" className="scroll-mt-28 border-l border-[var(--app-line-strong)] pl-6 md:border-0 md:pl-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <LaneTag>For businesses</LaneTag>
+              <span className="rounded-full bg-[var(--app-green-tint)] px-3 py-1 text-xs font-medium text-[var(--app-green-ink)]">
+                Early access
+              </span>
+            </div>
+            <h2 className="mt-5 font-serif text-3xl font-semibold tracking-tight sm:text-4xl">
+              For agencies, schools, recruiters, and teams.
+            </h2>
+            <p className="mt-4 text-sm leading-6 text-[var(--color-muted-fg)]">
+              Business accounts are opening to a first group of partners. This is what we&apos;re building with them; the
+              screens are previews.
+            </p>
+            <div className="mt-10 space-y-14">
+              <Scene
+                from="right"
+                title="Every traveler in one dashboard."
+                caption="Create cases for employees, students or clients. Assign them to your staff. Track every status without spreadsheets."
+                photo={photo("business-dashboard")}
+                alt="The business dashboard listing travelers and their case statuses"
+              >
+                <CaseListMock />
+              </Scene>
+              <Scene
+                from="right"
+                title="Team roles, not shared passwords."
+                caption="Invite your staff, give each person the right access, and see who did what, when."
+                photo={photo("business-team")}
+                alt="The team page showing an owner and two members with different access"
+              >
+                <TeamMock />
+              </Scene>
+              <Scene
+                from="right"
+                title="Volume pricing that respects your workflow."
+                caption="One monthly invoice instead of a payment per traveler, at rates agreed for your volume."
+                photo={photo("business-billing")}
+                alt="A monthly summary of cases and one invoice"
+              >
+                <VolumeMock />
+              </Scene>
+            </div>
+            <div className="mt-12">
+              <Link href="/business-demo" className="btn-secondary px-6">
+                Request a business demo <ArrowRight aria-hidden="true" className="size-4" />
+              </Link>
+            </div>
+          </div>
+        </div>
+        <div className="hidden rotate-180 md:block">
+          <LaneFork />
+        </div>
       </section>
 
+      {/* 3. Pricing, shared */}
       {config.features.showPricingTable && (
-        <section className="max-w-4xl mx-auto px-4 py-16 text-center">
-          <h2 className="text-2xl font-semibold">Simple pricing</h2>
-          <p className="mt-2 text-[var(--color-muted-fg)]">
-            Government fees are separate and paid through the official portal.
+        <section aria-labelledby="pricing-title" className="mx-auto max-w-6xl px-4 py-16 sm:px-8">
+          <div className="max-w-2xl">
+            <p className="text-sm font-medium text-[var(--color-primary)]">Pricing</p>
+            <h2 id="pricing-title" className="mt-2 font-serif text-3xl font-semibold tracking-tight sm:text-4xl">
+              One fee per case, shown before you pay.
+            </h2>
+          </div>
+          <div className="mt-12">
+            <ServiceCards config={config} ctas="start" animate />
+          </div>
+          <p className="mt-6 text-sm text-[var(--color-muted-fg)]">
+            Government eTA fees (currently USD 30) are separate and paid directly on the official Kenya portal. Not a
+            government website.
           </p>
-          <Link
-            href="/pricing"
-            className="mt-6 inline-block px-5 py-2.5 rounded-md border border-[var(--color-primary)]"
-          >
-            View pricing
-          </Link>
+          <div className="mt-10 flex flex-col items-start justify-between gap-4 rounded-2xl border border-[var(--app-line)] bg-[color-mix(in_srgb,var(--color-primary)_3%,var(--color-bg))] p-6 sm:flex-row sm:items-center">
+            <p className="text-sm leading-6">
+              <strong className="font-semibold">Partner with eTAhelp.</strong>{" "}
+              <span className="text-[var(--color-muted-fg)]">
+                We&apos;re talking with agencies and organisations about referrals and a shared dashboard.
+              </span>
+            </p>
+            <Link href="/business-demo" className="inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-[var(--color-primary)] hover:underline">
+              Request a demo <ArrowRight aria-hidden="true" className="size-4" />
+            </Link>
+          </div>
         </section>
       )}
+
+      {/* 4. Trust and close: a resting point, no motion */}
+      <section aria-labelledby="trust-title" className="mx-auto max-w-6xl px-4 pb-24 pt-8 sm:px-8">
+        <div className="grid gap-10 border-t border-[var(--app-line)] pt-16 lg:grid-cols-2">
+          <div>
+            <h2 id="trust-title" className="font-serif text-2xl font-semibold tracking-tight">
+              Why eTAhelp
+            </h2>
+            <ul className="mt-6 space-y-4 text-sm leading-6">
+              {[
+                { icon: Trash, text: "Your passport is deleted 30 days after case closure." },
+                {
+                  icon: ShieldCheck,
+                  text: (
+                    <>
+                      We follow Kenya&apos;s Data Protection Act.{" "}
+                      <Link href="/privacy" className="text-[var(--color-primary)] underline">Privacy notice</Link>
+                    </>
+                  ),
+                },
+                { icon: ScrollText, text: "Every status change is recorded. You can see exactly what happened." },
+                { icon: Landmark, text: "We are not a government agency. You submit on the official portal." },
+              ].map(({ icon: Icon, text }, i) => (
+                <li key={i} className="flex items-start gap-3">
+                  <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--color-primary)]" strokeWidth={1.75} />
+                  <span>{text}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="app-card flex flex-col justify-center p-8">
+            <h2 className="font-serif text-2xl font-semibold tracking-tight">Ready to start? It takes 15 minutes.</h2>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Suspense fallback={<Link href="/sign-up" className={primary}>Start my application</Link>}>
+                <StartApplicationLink className={primary} label="Start my application" />
+              </Suspense>
+              <a href="#for-businesses" className="btn-secondary px-6">
+                For businesses
+              </a>
+            </div>
+            <p className="mt-6 text-sm text-[var(--color-muted-fg)]">
+              Support:{" "}
+              <a href={`mailto:${supportEmail}`} className="text-[var(--color-primary)] underline">
+                {supportEmail}
+              </a>
+            </p>
+          </div>
+        </div>
+      </section>
     </>
   );
 }

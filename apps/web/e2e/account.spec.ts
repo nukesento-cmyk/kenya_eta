@@ -42,7 +42,8 @@ test("traveler downloads their data and deletes their account", async ({ page })
   await page.goto("/account");
   await page.getByLabel("Type DELETE to confirm").fill("DELETE");
   await page.getByRole("button", { name: "Delete my account" }).click();
-  await expect(page).toHaveURL(/\/account-deleted/);
+  // Deleting removes files, data and the sign-in, so allow it some time.
+  await expect(page).toHaveURL(/\/account-deleted/, { timeout: 45_000 });
   await expect(page.getByRole("heading", { name: "Your account has been deleted" })).toBeVisible();
 
   const sql = testDb();
@@ -68,4 +69,22 @@ test("traveler downloads their data and deletes their account", async ({ page })
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/sign-in\?error=/);
+});
+
+test("a traveler asks to change their sign-in email", async ({ page }) => {
+  const email = uniqueEmail("mover");
+  await signUp(page, email, "Mo Mover");
+  await page.goto("/account");
+  await expect(page.getByText(`You sign in with ${email}`)).toBeVisible();
+
+  await page.getByLabel("New email address").fill(email);
+  await page.getByRole("button", { name: "Change email" }).click();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("already your email address");
+
+  const next = uniqueEmail("moved");
+  await page.getByLabel("New email address").fill(next);
+  await page.getByRole("button", { name: "Change email" }).click();
+  // Nothing changes until the link in the email is clicked.
+  await expect(page.getByRole("main").getByRole("status").first()).toContainText(next, { timeout: 30_000 });
+  await expect(page.getByText(`You sign in with ${email}`)).toBeVisible();
 });

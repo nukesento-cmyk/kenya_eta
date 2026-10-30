@@ -5,6 +5,7 @@ import { cases, profiles } from "@etahelp/db";
 import { db } from "@/lib/db";
 import { enqueueEmail, sendOutboxEmail } from "./outbox";
 import { getActiveBrand } from "@/lib/brand-resolver";
+import { getEmailSettings } from "@/features/settings/emails";
 
 export type CaseNotice =
   | "payment_confirmed"
@@ -17,7 +18,9 @@ export type CaseNotice =
   | "resubmit"
   | "confirm_submitted"
   | "refund_processed"
-  | "case_assigned";
+  | "case_assigned"
+  | "payment_needs_refund"
+  | "duplicate_refund_processed";
 
 type Audience = "traveler" | "staff";
 
@@ -74,6 +77,16 @@ const TEMPLATES: Record<
     subject: "Corrections submitted — ready for review",
     body: "A traveler has made the requested changes and sent the case back for review.",
   },
+  duplicate_refund_processed: {
+    audience: "traveler",
+    subject: "Your duplicate payment has been refunded",
+    body: "You paid twice for the same case, so we've refunded the extra payment. Your case isn't affected. Depending on your bank or mobile money provider, it can take up to 10 business days to appear.",
+  },
+  payment_needs_refund: {
+    audience: "staff",
+    subject: "Duplicate payment: refund needed",
+    body: "A traveler paid twice for the same case. Open the case and use Refund under Duplicate payments.",
+  },
   case_assigned: {
     audience: "staff",
     subject: "A case was assigned to you",
@@ -110,8 +123,9 @@ async function deliver(caseId: string, notice: CaseNotice) {
     to = row.ownerEmail;
     link = `${siteUrl}/cases/${caseId}`;
   } else {
-    // The assigned reviewer, otherwise the shared team inbox (if configured).
-    to = row.assigneeEmail ?? process.env.STAFF_NOTIFY_EMAIL ?? null;
+    // The assigned reviewer, otherwise the team alerts address (set in .env
+    // or on Staff → Email addresses), if there is one.
+    to = row.assigneeEmail ?? (await getEmailSettings()).staff_notify_email;
     link = `${siteUrl}/admin/cases/${caseId}`;
   }
   if (!to) return;

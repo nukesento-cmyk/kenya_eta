@@ -55,6 +55,8 @@ async function CaseDetail({
   await connection();
   const [{ id }, { error, step }] = await Promise.all([params, searchParams]);
   const user = await requireUser();
+  // A malformed id can't be a case: show "not found" rather than a database error.
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) notFound();
 
   const state = await getCheckoutState(id, user.id);
   if (!state) notFound();

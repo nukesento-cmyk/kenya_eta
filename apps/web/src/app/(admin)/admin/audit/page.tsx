@@ -70,8 +70,8 @@ async function Log({ searchParams }: { searchParams: Promise<{ category?: string
       {rows.length === 0 ? (
         <p className="app-card p-8 text-center text-sm text-[var(--color-muted-fg)]">Nothing recorded here yet.</p>
       ) : (
-        <div className="app-card overflow-x-auto">
-          <table className="w-full border-collapse text-sm">
+        <div className="app-card px-4 md:overflow-x-auto md:px-0">
+          <table className="stack-table w-full border-collapse text-sm">
             <thead>
               <tr className="border-b border-[var(--app-line)] text-left">
                 <th className="px-4 py-3 font-medium">When</th>
@@ -84,13 +84,13 @@ async function Log({ searchParams }: { searchParams: Promise<{ category?: string
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id} className="border-b border-[var(--app-line)] align-top last:border-0">
-                  <td className="whitespace-nowrap px-4 py-3 text-[var(--color-muted-fg)]">{formatWhen(r.createdAt)}</td>
-                  <td className="break-all px-4 py-3">{r.actorEmail ?? "System"}</td>
-                  <td className="px-4 py-3">{auditActionLabel(r.action)}</td>
-                  <td className="px-4 py-3">
+                  <td data-label="When" className="whitespace-nowrap px-4 py-3 text-[var(--color-muted-fg)]">{formatWhen(r.createdAt)}</td>
+                  <td data-label="Who" className="break-all px-4 py-3">{r.actorEmail ?? "System"}</td>
+                  <td data-label="What" className="px-4 py-3">{auditActionLabel(r.action)}</td>
+                  <td data-label="On" className="px-4 py-3">
                     <Target targetType={r.targetType} targetId={r.targetId} targetEmail={r.targetEmail} metadata={r.metadata} />
                   </td>
-                  <td className="px-4 py-3 text-[var(--color-muted-fg)]">{auditDetails(r.action, r.metadata)}</td>
+                  <td data-label="Details" className="px-4 py-3 text-[var(--color-muted-fg)]">{auditDetails(r.action, r.metadata)}</td>
                 </tr>
               ))}
             </tbody>

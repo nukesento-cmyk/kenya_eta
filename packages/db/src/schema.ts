@@ -95,6 +95,7 @@ import {
     "reviewer",
     "support",
     "finance",
+    "writer", // blog only: previews draft posts (writing happens in the repo)
   ]);
 
   export const messageAuthorEnum = pgEnum("message_author", [
@@ -599,6 +600,19 @@ import {
   export const themeSettings = pgTable("theme_settings", {
     brandSlug: text("brand_slug").primaryKey(),
     colors: jsonb("colors").$type<Record<string, string>>().default({}).notNull(),
+    updatedByUserId: uuid("updated_by_user_id").references(() => profiles.id, {
+      onDelete: "set null",
+    }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  }).enableRLS();
+
+  // ─── App settings ────────────────────────────────────────────────
+  // Small admin-editable values (e.g. the support email address). Each key
+  // overrides the matching .env default; deleting a row returns to it.
+
+  export const appSettings = pgTable("app_settings", {
+    key: text("key").primaryKey(),
+    value: text("value").notNull(),
     updatedByUserId: uuid("updated_by_user_id").references(() => profiles.id, {
       onDelete: "set null",
     }),

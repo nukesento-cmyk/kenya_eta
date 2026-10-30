@@ -73,6 +73,9 @@ export function CaseWorkspace(props: Props) {
   const [message, setMessage] = useState("");
   const [pending, startTransition] = useTransition();
   const dirty = useRef(false);
+  // The section on screen right now, readable from async callbacks.
+  const currentRef = useRef(current);
+  currentRef.current = current;
   const mainRef = useRef<HTMLDivElement>(null);
 
   // Live validation: section status always reflects the current answers.
@@ -158,8 +161,12 @@ export function CaseWorkspace(props: Props) {
   }
 
   function saveAndContinue() {
-    setAttempted((a) => new Set(a).add(current));
+    const from = current;
+    setAttempted((a) => new Set(a).add(from));
     save((result) => {
+      // The traveler may have clicked another section while this was saving;
+      // don't pull them away from it.
+      if (currentRef.current !== from) return;
       const serverIssues = toIssues(result.issues);
       const here = new Set(step?.questions.map((q) => q.id));
       if (serverIssues.some((i) => here.has(i.field))) {

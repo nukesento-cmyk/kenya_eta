@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getActiveBrand } from "@/lib/brand-resolver";
+import { SITE_URL } from "@/lib/site-url";
 import { BrandProvider } from "@/components/brand-provider";
 import { getThemeColors } from "@/features/settings/theme";
 import { SharedAppFooter } from "@/components/shared-app-footer";
@@ -8,14 +9,22 @@ import "./globals.css";
 export async function generateMetadata(): Promise<Metadata> {
   const brand = await getActiveBrand();
   return {
-    title: brand.config.metaTitle,
+    // Relative URLs in metadata (canonical, Open Graph) resolve against this.
+    metadataBase: new URL(SITE_URL),
+    title: { default: brand.config.metaTitle, template: `%s · ${brand.config.displayName}` },
     description: brand.config.metaDescription,
+    applicationName: brand.config.displayName,
     icons: { icon: brand.config.faviconUrl },
     openGraph: {
+      type: "website",
+      siteName: brand.config.displayName,
+      locale: "en_GB",
       title: brand.config.metaTitle,
       description: brand.config.metaDescription,
       images: brand.config.ogImageUrl ? [brand.config.ogImageUrl] : [],
     },
+    twitter: { card: "summary_large_image" },
+    alternates: { types: { "text/plain": "/llms.txt" } },
   };
 }
 

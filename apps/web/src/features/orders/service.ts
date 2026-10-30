@@ -131,6 +131,13 @@ export async function createOrderAndCheckout(input: CreateOrderInput) {
 
   // Order + case transition are recorded together, before we talk to Paystack.
   const order = await db.transaction(async (tx) => {
+    // Starting again replaces any earlier, unfinished checkout for this case.
+    // (If that one still gets paid, the webhook accepts it and voids this one.)
+    await tx
+      .update(orders)
+      .set({ status: "cancelled" })
+      .where(and(eq(orders.caseId, caseRow.id), eq(orders.status, "pending")));
+
     const [created] = await tx
       .insert(orders)
       .values({

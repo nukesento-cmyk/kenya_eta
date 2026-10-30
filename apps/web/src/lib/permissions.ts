@@ -17,7 +17,8 @@ export type Permission =
   | "payments.refund"
   | "staff.manage" // add or remove staff, change roles, reset authenticators
   | "settings.manage" // site appearance (colours)
-  | "audit.view"; // the audit log: who did what, when
+  | "audit.view" // the audit log: who did what, when
+  | "blog.preview"; // read draft blog posts on the site and see the blog's checks
 
 // One place that decides what each staff role can do. Pages and actions ask
 // for a permission, never for a role. Each role gets only what its job needs:
@@ -37,6 +38,7 @@ const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     "staff.manage",
     "settings.manage",
     "audit.view",
+    "blog.preview",
   ],
   reviewer: [
     "cases.view",
@@ -51,6 +53,10 @@ const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
   // Payments and refunds. Reads messages (refund requests arrive there) but
   // not answers or documents.
   finance: ["cases.view", "messages.view", "payments.view", "payments.refund"],
+  // Writes blog posts. Posts are files in the repository, published by an
+  // admin merging the writer's pull request; in the app a writer can only
+  // preview drafts. No access to cases, travelers or payments.
+  writer: ["blog.preview"],
 };
 
 export const STAFF_ROLES = Object.keys(ROLE_PERMISSIONS) as StaffRole[];
@@ -70,6 +76,7 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   "staff.manage": "Add and remove staff, change roles, reset authenticators",
   "settings.manage": "Change the site's colours (Appearance)",
   "audit.view": "See the audit log of staff and account actions",
+  "blog.preview": "Preview draft blog posts and see the blog's checks",
 };
 
 export const ROLE_LABELS: Record<StaffRole, string> = {
@@ -77,6 +84,7 @@ export const ROLE_LABELS: Record<StaffRole, string> = {
   reviewer: "Reviewer",
   support: "Support",
   finance: "Finance",
+  writer: "Writer",
 };
 
 export function permissionsFor(role: StaffRole | null): readonly Permission[] {

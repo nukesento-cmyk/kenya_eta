@@ -7,6 +7,7 @@ import {
   createCase,
   openSection,
   expectStatus,
+  expectUploaded,
   grantStaff,
   isoDate,
   latestOrder,
@@ -61,17 +62,17 @@ test.describe.serial("traveler journey", () => {
   test("navigation follows sign-in state", async ({ browser }) => {
     // Signed in: the public header offers the traveler's cases, not sign-up.
     await traveler.goto("/");
-    const header = traveler.getByRole("navigation", { name: "Main" });
+    const header = traveler.getByRole("banner").getByRole("navigation", { name: "Account" });
     await expect(header.getByRole("link", { name: "My cases" })).toBeVisible();
     await expect(header.getByRole("link", { name: "Sign in" })).toHaveCount(0);
-    await expect(traveler.getByRole("link", { name: "Start your application" })).toHaveAttribute("href", "/cases/new");
+    await expect(traveler.getByRole("link", { name: "Start my application" }).first()).toHaveAttribute("href", "/cases/new");
     await traveler.goto("/sign-in");
     await expect(traveler).toHaveURL(/\/dashboard/);
 
     // Signed out: the opposite, and account pages send you to sign in.
     const visitor = await (await browser.newContext()).newPage();
     await visitor.goto("/");
-    await expect(visitor.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Sign in" })).toBeVisible();
+    await expect(visitor.getByRole("navigation", { name: "Account" }).getByRole("link", { name: "Sign in" })).toBeVisible();
     await visitor.goto("/dashboard");
     await expect(visitor).toHaveURL(/\/sign-in\?next=%2Fdashboard/);
     await visitor.context().close();
@@ -137,17 +138,17 @@ test.describe.serial("traveler journey", () => {
     await expect(t.getByRole("heading", { level: 1, name: "Supporting documents" })).toBeVisible();
     await expect(t.getByLabel("Invitation letter")).toHaveCount(0);
     await t.getByLabel("Passport photo page").setInputFiles(pdf("passport.pdf"));
-    await expect(t.getByText("Uploaded passport.pdf")).toBeVisible();
+    await expectUploaded(t, "passport.pdf");
     await t.getByLabel("Passport-style photo").setInputFiles({
       name: "photo.png",
       mimeType: "image/png",
       buffer: FAKE_PHOTO_PNG,
     });
-    await expect(t.getByText("Uploaded photo.png")).toBeVisible();
+    await expectUploaded(t, "photo.png");
     await t.getByLabel("Return or onward travel booking").setInputFiles(pdf("ticket.pdf"));
-    await expect(t.getByText("Uploaded ticket.pdf")).toBeVisible();
+    await expectUploaded(t, "ticket.pdf");
     await t.getByLabel("Accommodation booking confirmation").setInputFiles(pdf("hotel.pdf"));
-    await expect(t.getByText("Uploaded hotel.pdf")).toBeVisible();
+    await expectUploaded(t, "hotel.pdf");
     await next();
 
     // Going back keeps what was entered.
@@ -241,7 +242,7 @@ test.describe.serial("traveler journey", () => {
       mimeType: "application/pdf",
       buffer: FAKE_PASSPORT_PDF,
     });
-    await expect(t.getByText("Uploaded passport-clear.pdf")).toBeVisible();
+    await expectUploaded(t, "passport-clear.pdf");
     await openSection(t, "Review & confirmation");
     await t.getByRole("button", { name: "Send back for review" }).click();
     await expectStatus(t, "under_review");

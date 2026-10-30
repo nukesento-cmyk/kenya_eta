@@ -1,5 +1,5 @@
-import { and, desc, eq, ne } from "drizzle-orm";
-import { auditLogs, caseEvents, orders, refunds } from "@etahelp/db";
+import { and, desc, eq, inArray, ne } from "drizzle-orm";
+import { auditLogs, caseEvents, orders, payments, refunds } from "@etahelp/db";
 import { PaystackGateway, type RefundStatus } from "@etahelp/payments";
 import { db } from "@/lib/db";
 import { queueCaseNotification } from "@/features/notifications/case-notifications";
@@ -28,10 +28,39 @@ export async function getLatestRefundForCase(caseId: string) {
     })
     .from(refunds)
     .innerJoin(orders, eq(refunds.orderId, orders.id))
-    .where(eq(orders.caseId, caseId))
+    // The case's main payment only; duplicate payments are listed separately.
+    .where(and(eq(orders.caseId, caseId), inArray(orders.status, ["paid", "refunded"])))
     .orderBy(desc(refunds.createdAt))
     .limit(1);
   return row ?? null;
+}
+
+/**
+ * Money received on a checkout that wasn't used (the case was paid through
+ * another one): each needs refunding. Includes the latest refund status.
+ */
+export async function listDuplicatePayments(caseId: string) {
+  const rows = await db
+    .selectDistinct({
+      orderId: orders.id,
+      reference: orders.reference,
+      amountMinor: orders.amountMinor,
+      currency: orders.currency,
+      status: orders.status,
+    })
+    .from(orders)
+    .innerJoin(payments, and(eq(payments.orderId, orders.id), eq(payments.status, "successful")))
+    .where(and(eq(orders.caseId, caseId), inArray(orders.status, ["cancelled", "refunded"])));
+  if (rows.length === 0) return [];
+  const refundRows = await db
+    .select({ orderId: refunds.orderId, status: refunds.status, createdAt: refunds.createdAt })
+    .from(refunds)
+    .where(inArray(refunds.orderId, rows.map((r) => r.orderId)))
+    .orderBy(desc(refunds.createdAt));
+  return rows.map((r) => ({
+    ...r,
+    refundStatus: refundRows.find((x) => x.orderId === r.orderId)?.status ?? null,
+  }));
 }
 
 /**
@@ -44,6 +73,8 @@ export async function requestRefund(input: {
   caseId: string;
   actorUserId: string;
   reason: string;
+  /** Refund this specific order (a duplicate payment) instead of the paid one. */
+  orderId?: string;
 }) {
   const reason = input.reason.trim();
   if (!reason) throw new RefundError("Please give a reason for the refund.");
@@ -53,10 +84,27 @@ export async function requestRefund(input: {
     const [order] = await tx
       .select()
       .from(orders)
-      .where(and(eq(orders.caseId, input.caseId), eq(orders.status, "paid")))
+      .where(
+        input.orderId
+          ? and(eq(orders.caseId, input.caseId), eq(orders.id, input.orderId), eq(orders.status, "cancelled"))
+          : and(eq(orders.caseId, input.caseId), eq(orders.status, "paid")),
+      )
       .for("update")
       .limit(1);
-    if (!order) throw new RefundError("This case has no paid order to refund.");
+    if (!order) {
+      throw new RefundError(
+        input.orderId ? "That duplicate payment can't be refunded." : "This case has no paid order to refund.",
+      );
+    }
+    if (input.orderId) {
+      // Only refund money that actually arrived on that checkout.
+      const [received] = await tx
+        .select({ id: payments.id })
+        .from(payments)
+        .where(and(eq(payments.orderId, order.id), eq(payments.status, "successful")))
+        .limit(1);
+      if (!received) throw new RefundError("No payment was received on that checkout.");
+    }
 
     const open = await tx
       .select({ id: refunds.id })
@@ -84,14 +132,19 @@ export async function requestRefund(input: {
       caseId: input.caseId,
       actorUserId: input.actorUserId,
       eventType: "refund_requested",
-      metadata: { refundId: row.id, amountMinor: order.amountMinor, currency: order.currency },
+      metadata: {
+        refundId: row.id,
+        amountMinor: order.amountMinor,
+        currency: order.currency,
+        ...(input.orderId ? { duplicate: true, reference: order.reference } : {}),
+      },
     });
     await tx.insert(auditLogs).values({
       actorUserId: input.actorUserId,
       action: "payment.refund_requested",
       targetType: "order",
       targetId: order.id,
-      metadata: { refundId: row.id, amountMinor: order.amountMinor, reason },
+      metadata: { refundId: row.id, amountMinor: order.amountMinor, reason, duplicate: !!input.orderId },
     });
 
     return { refundId: row.id, reference: order.reference };
@@ -137,7 +190,7 @@ export async function applyRefundEvent(input: {
   currency: string;
 }) {
   // Set inside the transaction; acted on after it commits.
-  const notify: { caseId: string | null } = { caseId: null };
+  const notify: { caseId: string | null; duplicate: boolean } = { caseId: null, duplicate: false };
 
   const outcome = await db.transaction(async (tx) => {
     const [order] = await tx
@@ -185,10 +238,11 @@ export async function applyRefundEvent(input: {
     }
 
     if (input.status === "processed") {
+      // A duplicate payment sits on a cancelled order; mark it refunded too.
       await tx
         .update(orders)
         .set({ status: "refunded" })
-        .where(and(eq(orders.id, order.id), eq(orders.status, "paid")));
+        .where(and(eq(orders.id, order.id), inArray(orders.status, ["paid", "cancelled"])));
     }
 
     if (order.caseId) {
@@ -197,11 +251,16 @@ export async function applyRefundEvent(input: {
         eventType: `refund_${input.status}`,
         metadata: { refundId, from, amountMinor: input.amountMinor, currency: input.currency },
       });
-      if (input.status === "processed") notify.caseId = order.caseId;
+      if (input.status === "processed") {
+        notify.caseId = order.caseId;
+        notify.duplicate = order.status === "cancelled";
+      }
     }
     return "applied" as const;
   });
 
-  if (notify.caseId) queueCaseNotification(notify.caseId, "refund_processed");
+  if (notify.caseId) {
+    queueCaseNotification(notify.caseId, notify.duplicate ? "duplicate_refund_processed" : "refund_processed");
+  }
   return outcome;
 }

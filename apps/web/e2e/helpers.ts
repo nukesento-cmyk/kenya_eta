@@ -23,7 +23,36 @@ export async function signUp(page: Page, email: string, fullName: string) {
   await page.getByRole("checkbox", { name: /I agree to the Terms of Service/ }).check();
   await page.getByRole("button", { name: "Create account" }).click();
   // Local Supabase has email confirmation off, so sign-up also signs in.
-  await expect(page).toHaveURL(/\/verify-email/);
+  // Under load, local auth sometimes answers "Processing this request timed
+  // out" — the account may or may not exist by then, so retry, and if it
+  // does exist, just sign in.
+  for (let attempt = 1; ; attempt++) {
+    await expect(page).toHaveURL(/\/verify-email|[?&]error=/, { timeout: 30_000 });
+    const error = new URL(page.url()).searchParams.get("error") ?? "";
+    if (!error) return;
+    if (attempt >= 3 || !/timed out|already registered|already exists/i.test(error)) {
+      throw new Error(`Sign-up failed: ${error}`);
+    }
+    if (/already/i.test(error)) {
+      await signIn(page, email);
+      return;
+    }
+    await page.waitForTimeout(2_000 * attempt);
+    await page.getByLabel("Full name").fill(fullName);
+    await page.getByLabel("Email").fill(email);
+    await page.getByLabel("Password").fill(PASSWORD);
+    await page.getByRole("checkbox", { name: /I agree to the Terms of Service/ }).check();
+    await page.getByRole("button", { name: "Create account" }).click();
+  }
+}
+
+/** Signs in an existing test account. */
+async function signIn(page: Page, email: string) {
+  await page.goto("/sign-in");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).not.toHaveURL(/\/sign-in/, { timeout: 30_000 });
 }
 
 /** Creates a case from the Create Case page and returns its id. */
@@ -45,7 +74,7 @@ export async function openSection(page: Page, title: string) {
 
 export async function grantStaff(
   email: string,
-  role: "admin" | "reviewer" | "support" | "finance",
+  role: "admin" | "reviewer" | "support" | "finance" | "writer",
 ) {
   const sql = testDb();
   try {
@@ -79,18 +108,25 @@ export async function sendPaystackChargeSuccess(
   baseURL: string,
   order: { reference: string; amount_minor: number; currency: string },
 ) {
+  return sendPaystackEvent(baseURL, {
+    event: "charge.success",
+    id: Date.now(),
+    reference: order.reference,
+    amount: order.amount_minor,
+    currency: order.currency,
+    status: "success",
+  });
+}
+
+/** Sends any correctly signed Paystack charge event. */
+export async function sendPaystackEvent(
+  baseURL: string,
+  e: { event: string; id: number | string; reference: string; amount: number; currency: string; status: string },
+) {
   const secret = process.env.PAYSTACK_SECRET_KEY;
   if (!secret) throw new Error("PAYSTACK_SECRET_KEY must be set");
-  const body = JSON.stringify({
-    event: "charge.success",
-    data: {
-      id: Date.now(),
-      reference: order.reference,
-      amount: order.amount_minor,
-      currency: order.currency,
-      status: "success",
-    },
-  });
+  const { event, ...data } = e;
+  const body = JSON.stringify({ event, data });
   const res = await fetch(`${baseURL}/api/webhooks/paystack`, {
     method: "POST",
     headers: {
@@ -100,6 +136,14 @@ export async function sendPaystackChargeSuccess(
     body,
   });
   return { status: res.status, json: (await res.json()) as { outcome?: string } };
+}
+
+/**
+ * Waits for an upload to finish. Generous, because in development the first
+ * upload of a run also compiles the upload routes.
+ */
+export async function expectUploaded(page: Page, name: string) {
+  await expect(page.getByText(`Uploaded ${name}`)).toBeVisible({ timeout: 60_000 });
 }
 
 /** A tiny valid PDF, standing in for a passport scan. */
@@ -188,7 +232,7 @@ export async function outboxStatus(caseId: string, kind: string) {
 /** Signs up a new person, gives them a staff role and completes MFA setup. */
 export async function signUpStaff(
   page: Page,
-  role: "admin" | "reviewer" | "support" | "finance",
+  role: "admin" | "reviewer" | "support" | "finance" | "writer",
 ) {
   const email = uniqueEmail(role);
   await signUp(page, email, `E2E ${role}`);
@@ -221,4 +265,73 @@ export async function auditCount(action: string, caseId: string) {
   } finally {
     await sql.end();
   }
+}
+
+/** Runs a query against the test database (setup and inspection only). */
+export async function withDb<T>(fn: (sql: ReturnType<typeof testDb>) => Promise<T>): Promise<T> {
+  const sql = testDb();
+  try {
+    return await fn(sql);
+  } finally {
+    await sql.end();
+  }
+}
+
+/**
+ * Fills in the whole questionnaire for a tourist staying in a hotel, from
+ * the case workspace, and continues to payment.
+ */
+export async function completeQuestionnaire(page: Page, email: string) {
+  const t = page;
+  const pdf = (name: string) => ({ name, mimeType: "application/pdf", buffer: FAKE_PASSPORT_PDF });
+  const next = () => t.getByRole("button", { name: "Save and continue" }).click();
+
+  await openSection(t, "Personal details");
+  await t.getByLabel("Surname (family name)").fill("Payer");
+  await t.getByLabel("Given names").fill("Pat");
+  await t.getByLabel("Date of birth").fill("1985-03-02");
+  await t.getByLabel("Place of birth (city, town or village)").fill("Mombasa");
+  await t.getByLabel("Country of birth").selectOption("KE");
+  await t.getByLabel("Nationality").selectOption("GB");
+  await t.getByLabel("Country of residence").selectOption("GB");
+  await t.getByLabel("Email address").fill(email);
+  await t.getByLabel("Phone number", { exact: true }).fill("+447700900456");
+  await t.getByLabel("Permanent home address").fill("2 Low Street, York");
+  await next();
+  await t.getByLabel("Passport number", { exact: true }).fill("B7654321");
+  await t.getByLabel("Confirm passport number").fill("B7654321");
+  await t.getByLabel("Passport type").selectOption("regular");
+  await t.getByLabel("Issuing country").selectOption("GB");
+  await t.getByLabel("Date of issue").fill(isoDate(-500));
+  await t.getByLabel("Date of expiry").fill(isoDate(3000));
+  await t.getByLabel("My passport has at least one blank page").check();
+  await next();
+  await t.getByRole("combobox", { name: "Purpose of visit" }).selectOption("tourism");
+  await next();
+  await t.getByLabel("Arrival date in Kenya").fill(isoDate(20));
+  await t.getByLabel("Departure date from Kenya").fill(isoDate(30));
+  await t.getByLabel("How are you arriving?").selectOption("air");
+  await t.getByLabel("Arrival flight (airline and flight number)").fill("KQ101");
+  await t.getByLabel("Departure flight (airline and flight number)").fill("KQ100");
+  await next();
+  await t.getByLabel("Where will you stay?").selectOption("hotel");
+  await t.getByLabel("Name of the hotel, lodge or rental").fill("Coast Hotel");
+  await t.getByLabel("Address where you'll stay").fill("Moi Avenue, Mombasa");
+  await next();
+  await t.getByLabel("Passport photo page").setInputFiles(pdf("passport.pdf"));
+  await expectUploaded(t, "passport.pdf");
+  await t.getByLabel("Passport-style photo").setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: FAKE_PHOTO_PNG });
+  await expectUploaded(t, "photo.png");
+  await t.getByLabel("Return or onward travel booking").setInputFiles(pdf("ticket.pdf"));
+  await expectUploaded(t, "ticket.pdf");
+  await t.getByLabel("Accommodation booking confirmation").setInputFiles(pdf("hotel.pdf"));
+  await expectUploaded(t, "hotel.pdf");
+  await next();
+  await t.getByRole("radiogroup", { name: /USD 10,000/ }).getByLabel("No").check();
+  await t.getByLabel("I have enough money for my stay").check();
+  await t.getByLabel(/government eTA fee/).check();
+  await t.getByLabel("The information I've given is true and complete").check();
+  await t.getByRole("button", { name: "Continue to payment" }).click();
+  // Saving runs every check on the server; a busy local stack can take a while.
+  await expect(t.getByRole("link", { name: /^Pay / })).toBeVisible({ timeout: 45_000 });
 }

@@ -3,10 +3,10 @@ import { connection } from "next/server";
 import Link from "next/link";
 import { MessageSquare } from "lucide-react";
 import { requireUser } from "@/lib/auth";
-import { getActiveBrand } from "@/lib/brand-resolver";
 import { caseStatusLabel } from "@/lib/case-status";
 import { PageHeader } from "@/components/page-header";
 import { listInboxForUser } from "@/features/cases/inbox";
+import { getEmailSettings } from "@/features/settings/emails";
 
 async function Inbox() {
   await connection();
@@ -53,8 +53,8 @@ async function Inbox() {
   );
 }
 
-export default function MessagesPage() {
-  const { config } = getActiveBrand();
+export default async function MessagesPage() {
+  const { support_email: supportEmail } = await getEmailSettings();
   return (
     <div className="space-y-8">
       <PageHeader title="Support & Messages" description="Conversations with our team about your cases." />
@@ -63,8 +63,8 @@ export default function MessagesPage() {
       </Suspense>
       <p className="text-sm text-[var(--color-muted-fg)]">
         Not about a specific case? Email{" "}
-        <a href={`mailto:${config.supportEmail}`} className="text-[var(--color-primary)] underline">
-          {config.supportEmail}
+        <a href={`mailto:${supportEmail}`} className="text-[var(--color-primary)] underline">
+          {supportEmail}
         </a>
         . See also <Link href="/help" className="underline">Help</Link>.
       </p>

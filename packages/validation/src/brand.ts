@@ -30,6 +30,35 @@ export const RESERVED_SLUGS = new Set([
   "dashboard", "static", "cdn", "assets",
 ]);
 
+/** A social profile link: https, on that network's own domain, or empty. */
+const socialUrl = (hosts: string[]) =>
+  z
+    .string()
+    .url()
+    .refine((v) => {
+      try {
+        const u = new URL(v);
+        return u.protocol === "https:" && hosts.some((h) => u.hostname === h || u.hostname.endsWith(`.${h}`));
+      } catch {
+        return false;
+      }
+    }, { message: `Must be an https link on ${hosts.join(" or ")}` })
+    .optional();
+
+export const socialLinksSchema = z
+  .object({
+    twitter: socialUrl(["x.com", "twitter.com"]),
+    facebook: socialUrl(["facebook.com"]),
+    instagram: socialUrl(["instagram.com"]),
+    linkedin: socialUrl(["linkedin.com"]),
+    youtube: socialUrl(["youtube.com", "youtu.be"]),
+    tiktok: socialUrl(["tiktok.com"]),
+    whatsapp: socialUrl(["wa.me", "whatsapp.com"]),
+  })
+  .strict();
+
+export type SocialLinks = z.infer<typeof socialLinksSchema>;
+
 export const brandConfigSchema = z  .object({
     displayName: z.string().min(1).max(80),
     tagline: z.string().min(1).max(200),
@@ -56,6 +85,16 @@ export const brandConfigSchema = z  .object({
     heroSubheadline: z.string().min(1).max(400),
     supportEmail: z.string().email(),
     supportPhone: z.string().optional(),
+    // When the team answers, e.g. "Mon–Fri, 8am–6pm EAT". Shown in the footer.
+    supportHours: z.string().max(100).optional(),
+    // Company registration number, shown after the © line if set.
+    companyRegistration: z.string().max(60).optional(),
+    // Only real profiles: each one shows as an icon in the footer.
+    socials: socialLinksSchema.optional(),
+    // Defaults to https://www.etakenya.go.ke when not set.
+    officialPortalUrl: z.string().url().optional(),
+    // An external status page (e.g. from your uptime monitor), if you have one.
+    statusPageUrl: z.string().url().optional(),
 
     privacyPolicyUrl: z.string().url(),
     termsUrl: z.string().url(),

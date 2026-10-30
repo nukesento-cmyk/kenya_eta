@@ -18,8 +18,9 @@ export async function requireUser() {
 export type AuthUser = Awaited<ReturnType<typeof requireUser>>;
 
 /**
- * For staff pages and actions. Redirects anyone without the permission to
- * the traveler dashboard. Staff membership lives in the staff_members table
+ * For staff pages and actions. Non-staff go to the traveler dashboard;
+ * staff whose role lacks the permission go to /admin/no-access.
+ * Staff membership lives in the staff_members table
  * (grant with `pnpm --filter @etahelp/db db:grant-staff <email> <role>`).
  */
 export async function requireStaff(permission: Permission = "cases.view") {
@@ -28,11 +29,15 @@ export async function requireStaff(permission: Permission = "cases.view") {
 }
 
 export async function requireStaffWithRole(
-  permission: Permission = "cases.view",
+  /** null: any staff role will do (the page decides what to show). */
+  permission: Permission | null = "cases.view",
 ): Promise<{ user: AuthUser; role: StaffRole }> {
   const user = await requireUser();
   const role = await getStaffRole(user.id);
-  if (!role || !roleHas(role, permission)) redirect("/dashboard");
+  // Travelers never learn the staff area exists; staff are told plainly
+  // that their role doesn't include the page.
+  if (!role) redirect("/dashboard");
+  if (permission && !roleHas(role, permission)) redirect("/admin/no-access");
 
   // Staff can open passport scans and issue refunds, so a password alone
   // isn't enough: they must have passed an authenticator-app check (aal2)

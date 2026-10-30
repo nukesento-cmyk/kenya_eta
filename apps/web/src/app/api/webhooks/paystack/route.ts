@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { caseEvents, cases, orders, payments } from "@etahelp/db";
 import { queueCaseNotification } from "@/features/notifications/case-notifications";
@@ -147,12 +147,40 @@ export async function POST(request: Request) {
       return "mismatch" as const;
     }
 
+    // Double payment: the traveler paid another checkout for this case first
+    // (e.g. two open payment pages). Record it for a refund; don't fulfil twice.
+    if (order.caseId) {
+      const [otherPaid] = await tx
+        .select({ id: orders.id })
+        .from(orders)
+        .where(and(eq(orders.caseId, order.caseId), eq(orders.status, "paid"), ne(orders.id, order.id)))
+        .limit(1);
+      if (otherPaid) {
+        await tx.insert(caseEvents).values({
+          caseId: order.caseId,
+          eventType: "payment_needs_refund",
+          metadata: { reference, amountMinor: amount, currency, reason: "case_already_paid" },
+        });
+        confirmed.caseId = order.caseId;
+        return "needs_refund" as const;
+      }
+    }
+
+    // A checkout the traveler replaced is "cancelled", but if it's the one
+    // they actually paid, accept it: the money arrived and nothing else is paid.
     const paid = await tx
       .update(orders)
       .set({ status: "paid" })
-      .where(and(eq(orders.id, order.id), eq(orders.status, "pending")))
+      .where(and(eq(orders.id, order.id), inArray(orders.status, ["pending", "cancelled"])))
       .returning({ id: orders.id });
     if (paid.length === 0) return "already_paid" as const;
+    if (order.caseId) {
+      // Any other open checkout for this case is now void.
+      await tx
+        .update(orders)
+        .set({ status: "cancelled" })
+        .where(and(eq(orders.caseId, order.caseId), eq(orders.status, "pending")));
+    }
 
     if (order.caseId) {
       const [current] = await tx
@@ -189,8 +217,11 @@ export async function POST(request: Request) {
   if (outcome === "paid" && confirmed.caseId) {
     queueCaseNotification(confirmed.caseId, "payment_confirmed");
   }
+  if (outcome === "needs_refund" && confirmed.caseId) {
+    queueCaseNotification(confirmed.caseId, "payment_needs_refund");
+  }
 
-  if (outcome === "unknown_order" || outcome === "mismatch") {
+  if (outcome === "unknown_order" || outcome === "mismatch" || outcome === "needs_refund") {
     console.warn(`[paystack-webhook] ${outcome} for reference ${reference}`);
   }
 
