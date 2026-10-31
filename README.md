@@ -118,6 +118,8 @@ After the first admin exists, manage staff from **Staff** in the staff area inst
 | Email addresses page | ✓ | | | |
 | System status | ✓ | | | |
 | Audit log | ✓ | | | |
+| Organisations page: business customers, members, cases | ✓ | | ✓ | |
+| Pause or restore an organisation | ✓ | | | |
 
 The rules live in one place, `apps/web/src/lib/permissions.ts`; menus, pages and server actions all ask it. Each staff member sees their own list on the Overview page. Admins can't change their own role, and there is always at least one admin. Documents also need the authenticator-checked session at the storage level (`0008_documents_require_mfa.sql`), not just in the app. Travelers only ever see their own cases.
 
@@ -127,7 +129,7 @@ Put these in `apps/web/.env.local`. `.env*` files are git-ignored; never commit 
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
-| `DATABASE_URL` | yes | Postgres connection used by Drizzle (server only) |
+| `DATABASE_URL` | yes | Postgres connection used by Drizzle (server only). Hosted: Supabase's **transaction pooler** (port 6543) |
 | `NEXT_PUBLIC_SUPABASE_URL` | yes | Supabase API URL (`http://127.0.0.1:54321` locally) |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | yes | Supabase publishable/anon key (`supabase status` prints it) |
 | `NEXT_PUBLIC_SITE_URL` | yes | Base URL used in auth emails (`http://localhost:3000`) |
@@ -139,8 +141,10 @@ Put these in `apps/web/.env.local`. `.env*` files are git-ignored; never commit 
 | `SUPPORT_EMAIL` | no | Support address shown across the site (default; falls back to the brand's) |
 | `PRIVACY_EMAIL` | no | Data-protection contact in the Privacy Notice (default; falls back to the support address) |
 | `CONTACT_INBOX_EMAIL` | no | Where contact-form messages go (default; falls back to the support address) |
+| `BLOG_GITHUB_TOKEN`, `BLOG_GITHUB_REPO`, `BLOG_GITHUB_BASE` | no | Let **Start in GitHub** on Staff → Blog open a pull request with a new post's starting file (see `docs/blog-writing.md`) |
 | `SUPABASE_SERVICE_ROLE_KEY` | for retention / upload cleanup | Server-only key that bypasses RLS. `supabase status` prints it. Never prefix with `NEXT_PUBLIC_` |
-| `CRON_SECRET` | for scheduled jobs | Random string; Vercel Cron sends it to `/api/cron/purge-documents` and `/api/cron/send-emails` |
+| `CRON_SECRET` | for scheduled jobs | Random string; the Netlify scheduled functions send it to `/api/cron/*` (on Netlify, give it the Functions scope) |
+| `APP_ENV` | hosted | `production` or `staging`. Tells System status which rules apply (e.g. a Paystack test key is fine on staging only) |
 | `DOCUMENT_RETENTION_DAYS` | no | Days after a case closes before its documents and answers are deleted (default 30) |
 | `ABANDONED_CASE_RETENTION_DAYS` | no | Days of inactivity before an unpaid draft's data is deleted (default 90) |
 | `NEXT_PUBLIC_SENTRY_DSN` | production | Sentry project address. Unset = error monitoring off (normal for local development) |
@@ -243,6 +247,41 @@ Posts are MDX files in `apps/web/content/blog/{traveler,business}`. The rules
 by `pnpm --filter web test` and again at build time. Writers get the **Writer**
 role (Staff page) to preview drafts; they publish through pull requests. See
 `docs/blog-writing.md`.
+
+### eTAhelp Business
+
+Anyone signed in can create a business account at **/org** and becomes its
+owner. Owners invite people by email (owner or member). A person can be in
+several organisations and switches between them at the top of the Business
+pages (`/org/new` creates another). Cases can be assigned to a member, who then
+gets the case's emails; owners can export the case list as CSV (`/org/export`:
+cases and charges, no passport details). Members start cases for travelers one at a time or by CSV import
+(`/org/cases/import`, template on that page), and see every case of the
+organisation with its stage on `/org` and `/org/cases`.
+
+Before an organisation's case can be paid, the traveler checks the details and
+confirms from an emailed link (`/confirm/<token>`, no account needed). The
+confirmation is tied to the answers it was given on; if anything changes, the
+traveler is asked again. Earlier, while the case is being prepared, members
+can also send the traveler a link to upload their own documents
+(`/upload/<token>`, same file checks as any upload). Each case is paid separately at the standard price;
+the receipt is made out to the organisation.
+
+**Pricing and invoices.** Volume discounts apply automatically by how many
+cases an organisation pays for (or invoices) in a calendar month, Kenya time;
+admins set the tiers on **Organisations** (defaults: 10% from case 10, 15% from
+25, 20% from 50). Admins can turn on **monthly invoicing** for an organisation,
+with a credit limit: "Pay" becomes "Add to invoice", and the case goes to our
+team at once. `/api/cron/issue-invoices` (daily) issues last month's invoices on
+the 1st, due in 14 days, and emails them; members pay by Paystack from
+`/org/billing/invoices/<id>` (the webhook marks it paid), or finance records a
+bank transfer. While an invoice is overdue or the limit is reached, cases are
+paid up front.
+
+Staff see organisations under **Organisations** and can pause one (members keep
+read access but can't start, import or pay for cases, or invite). Code:
+`features/org/` (billing in `billing.ts`), `lib/org/` (pure, unit-tested),
+migrations `0013`–`0015`.
 
 ## Conventions
 

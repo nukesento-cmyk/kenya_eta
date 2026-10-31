@@ -1,0 +1,22 @@
+# Netlify build settings for the web app (see docs/runbooks/environments.md).
+#
+# In the Netlify UI (Project configuration → Build & deploy → Build settings):
+#   Base directory:    (leave empty: the repository root, so pnpm installs the workspace)
+#   Package directory: apps/web   (UI only; this file must sit in it)
+# Paths below are relative to the base directory.
+#
+# Environment variables go in the Netlify UI, NOT here: variables in this file
+# aren't available to functions at run time, and the app reads them at run time.
+
+[build]
+  command = "pnpm --filter web build"
+  publish = "apps/web/.next"
+
+[build.environment]
+  # Next.js 16 needs Node 20.9 or later.
+  NODE_VERSION = "22"
+
+[functions]
+  # The scheduled jobs (cron-*.mts). The Next.js app's own functions are
+  # created by Netlify's Next.js adapter; nothing to configure for those.
+  directory = "apps/web/netlify/functions"

@@ -2,8 +2,9 @@ import { NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 
 /**
- * Vercel Cron sends "Authorization: Bearer $CRON_SECRET". Returns an error
- * response to send back, or null when the caller is allowed.
+ * The scheduled jobs (Netlify scheduled functions, apps/web/netlify/functions)
+ * send "Authorization: Bearer $CRON_SECRET". Returns an error response to
+ * send back, or null when the caller is allowed.
  */
 export function rejectUnlessCron(request: Request, name: string) {
   const secret = process.env.CRON_SECRET;

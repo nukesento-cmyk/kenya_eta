@@ -35,7 +35,7 @@ Rehearse on a **copy**, never on production.
 
 ## Recovering production
 
-**Before anything:** announce maintenance. Restoring takes the project offline, and the time scales with database size. Pause the Vercel cron so the retention job doesn't run mid-restore.
+**Before anything:** announce maintenance. Restoring takes the project offline, and the time scales with database size. Stop the scheduled jobs so the retention job doesn't run mid-restore: in Netlify, delete the production `CRON_SECRET` value and redeploy (the jobs then refuse to run). Put it back and redeploy afterwards.
 
 1. Find the last good moment, from Sentry errors, `case_events` and `audit_logs`.
 2. Dashboard → **Database → Backups** (or **Point in Time**) → pick the backup just before that moment → confirm.

@@ -15,7 +15,9 @@ export interface Check {
 type Env = Record<string, string | undefined>;
 
 export function checkConfig(env: Env, opts: { legalStatus: "draft" | "final" }): Check[] {
-  const production = env.VERCEL_ENV === "production" || (env.NODE_ENV === "production" && !env.VERCEL_ENV);
+  // APP_ENV ("production" or "staging", set in the hosting dashboard) decides;
+  // without it, any production build counts as production.
+  const production = env.APP_ENV ? env.APP_ENV === "production" : env.NODE_ENV === "production";
   const checks: Check[] = [];
   const add = (id: string, label: string, status: CheckStatus, detail: string) =>
     checks.push({ id, label, status, detail });
@@ -40,6 +42,14 @@ export function checkConfig(env: Env, opts: { legalStatus: "draft" | "final" }):
     env.SUPABASE_SERVICE_ROLE_KEY
       ? "Set (needed for account deletion, document clean-up and staff authenticator resets)."
       : "SUPABASE_SERVICE_ROLE_KEY isn't set: account deletion, document clean-up and authenticator resets will fail.");
+
+  // Database
+  const dbUrl = env.DATABASE_URL ?? "";
+  if (!dbUrl) add("database", "Database connection", "fail", "DATABASE_URL isn't set.");
+  else if (production && !/:6543\//.test(dbUrl))
+    add("database", "Database connection", "warn",
+      "DATABASE_URL doesn't use Supabase's transaction pooler (port 6543). Serverless hosting opens one connection per instance and can run out.");
+  else add("database", "Database connection", "ok", /:6543\//.test(dbUrl) ? "Through Supabase's transaction pooler." : "Direct connection (fine locally).");
 
   // Site address
   const site = env.NEXT_PUBLIC_SITE_URL ?? "";

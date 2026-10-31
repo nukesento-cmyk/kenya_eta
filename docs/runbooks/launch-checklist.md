@@ -9,17 +9,20 @@ file or in your task tracker.
 
 ## 1. Code and CI — *You*
 
-- [ ] Push the repository to GitHub.
+- [x] Push the repository to GitHub.
 - [ ] Add the repository secret `PAYSTACK_TEST_SECRET_KEY` (a Paystack **test** key) so CI's end-to-end job can run.
 - [ ] CI is green on `main`: typecheck, unit tests, build, end-to-end.
-- [ ] Delete the unused `apps/web/src/components/public-nav.tsx`.
+- [ ] Delete the unused `apps/web/src/components/public-nav.tsx`, `apps/web/src/lib/brand-config.ts` and `apps/web/src/lib/brands/kenya.ts`.
+- [ ] Before anyone else gets access, move the repository to a free GitHub organisation: admins get Write, writers get Read and work from forks (`docs/blog-writing.md`).
 
 ## 2. Staging — *You*
 
-Follow `docs/runbooks/environments.md` → "Set up staging".
+Follow `docs/runbooks/environments.md` → "Set up staging" and "Set up Netlify".
 
-- [ ] Staging Supabase project created, TOTP turned on, migrations pushed (up to `0010_app_settings`), `supabase/seed.sql` run for the documents bucket, `db:check-rls` passes.
-- [ ] Vercel `staging` branch with its own environment variables (Paystack **test** key).
+- [ ] **Regions decided before creating Supabase projects:** Netlify functions run in US East (Ohio) unless you're on Netlify **Pro** and pick another; put Supabase in the matching region, or go Pro and pick the Netlify region next to Supabase.
+
+- [ ] Staging Supabase project created, TOTP turned on, migrations pushed (up to `0015_business_billing`), `supabase/seed.sql` run for the documents bucket, `db:check-rls` passes.
+- [ ] Netlify site set up (`docs/runbooks/environments.md` → "Set up Netlify"): package directory `apps/web`, `staging` branch deploys, staging values for every variable (Paystack **test** key, pooler `DATABASE_URL`, `APP_ENV=staging`).
 - [ ] Run the end-to-end tests against staging (`E2E_BASE_URL=https://<staging domain>`), then do the smoke test by hand: sign up, create a case, pay with a test card, review as staff, refund.
 
 ## 3. Production infrastructure — *You*
@@ -28,8 +31,9 @@ Follow `docs/runbooks/environments.md` → "Set up staging".
 - [ ] Supabase **Auth → URL configuration**: Site URL is your `https://` domain; redirect URLs include `https://<domain>/callback`. Without this, email-change links don't work.
 - [ ] Supabase **Auth → SMTP**: use your own email provider. Supabase's built-in sender is heavily rate-limited and isn't meant for production.
 - [ ] **Restore drill** done once (`docs/runbooks/backup-and-restore.md`).
-- [ ] **Vercel Pro** (the email-retry job runs every 10 minutes; Hobby only allows daily jobs).
-- [ ] Production environment variables: everything in the README table, especially `NEXT_PUBLIC_SITE_URL` (https), `CRON_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`, `SMTP_URL`, `EMAIL_FROM`.
+- [ ] Netlify production deploy from `main`, custom domain added (HTTPS is automatic). The three scheduled jobs show under Functions and run on any plan; check `cron-send-emails` has run without errors.
+- [ ] Delete `vercel.json` once the Netlify site works (Netlify ignores it).
+- [ ] Production environment variables: everything in the README table, especially `NEXT_PUBLIC_SITE_URL` (https), `APP_ENV=production`, `DATABASE_URL` (transaction pooler, port 6543), `CRON_SECRET` (Functions scope), `SUPABASE_SERVICE_ROLE_KEY`, `SMTP_URL`, `EMAIL_FROM`.
 - [ ] **Sentry** project created (EU region if offered), `NEXT_PUBLIC_SENTRY_DSN` set.
 - [ ] **Uptime monitor** pointed at `https://<domain>/api/health`.
 
@@ -61,6 +65,7 @@ Follow `docs/runbooks/environments.md` → "Set up staging".
 - [ ] Brand details in `packages/brand/src/seeds/etahelp.ts`: legal entity, full company address, support phone (optional), prices, meta description.
 - [ ] Logo and favicon are final.
 - [ ] Read every public page once on a phone and on a computer.
+- [ ] Blog: read each post against its sources, then publish from **Staff → Blog**. On production that needs `BLOG_GITHUB_TOKEN` and `BLOG_GITHUB_REPO`; without them, merge `draft: false` instead.
 
 ## 8. People and access — *You*
 

@@ -97,3 +97,6 @@ backups/
 *.dump
 *.sql.gz
 ngrok.log
+
+# Netlify CLI (local builds and dev)
+.netlify

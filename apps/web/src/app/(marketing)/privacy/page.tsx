@@ -59,6 +59,18 @@ export default async function PrivacyPage() {
             <td>With your case</td>
           </tr>
           <tr>
+            <td>If an organisation applies for you: your name and email (given to us by the organisation), and whether and when you confirmed your details</td>
+            <td>To ask you to check and confirm your details before the organisation pays, and to tell the organisation your answer</td>
+            <td>Your consent, given on the confirmation page; the organisation&apos;s and our legitimate interests until then</td>
+            <td>As your answers; your name and email are deleted with them</td>
+          </tr>
+          <tr>
+            <td>Business accounts: the organisation&apos;s name and type, and its members&apos; names and emails</td>
+            <td>To run the organisation&apos;s account, invitations and receipts</td>
+            <td>Our contract with the organisation</td>
+            <td>While the account is open; invitations expire after 14 days</td>
+          </tr>
+          <tr>
             <td>Contact form: your name, email and message</td>
             <td>To answer you</td>
             <td>Legitimate interests</td>
@@ -77,12 +89,49 @@ export default async function PrivacyPage() {
         analytics cookies. Our <a href="/cookies">Cookie notice</a> lists them.
       </p>
 
+      <h2 id="organisations">If an organisation applies for you</h2>
+      <p>
+        An employer, travel agency, school or other organisation can prepare your
+        application with a {name} business account. The organisation collects your
+        details from you and enters them with us, and it is responsible for doing so
+        lawfully, for example by asking you first. We use them only to prepare and
+        check your application, as described above.
+      </p>
+      <ul>
+        <li>
+          Before the organisation can pay for your case, we email you a link to check
+          every detail and confirm, or tell them what&apos;s wrong. Nothing is reviewed by
+          our team or paid for until you confirm. If the details change afterwards,
+          we ask you again.
+        </li>
+        <li>
+          The organisation may also send you a link to upload your own documents
+          (such as your passport photo page and a photo). Files you upload go
+          straight into your application, with the same checks and protection as any
+          other.
+        </li>
+        <li>
+          These links work for 14 days and show your details to whoever opens them, so
+          please don&apos;t forward them. If you don&apos;t know the organisation, don&apos;t
+          confirm: choose &ldquo;Something isn&apos;t right&rdquo; and tell us.
+        </li>
+        <li>
+          Everyone in the organisation&apos;s account can see and change your case, and
+          receives its emails. Our staff see it as they see any case.
+        </li>
+        <li>
+          You have the same rights as anyone else here, even without an account: email{" "}
+          <a href={`mailto:${privacyEmail}`}>{privacyEmail}</a>. For what the
+          organisation itself does with your data, ask the organisation.
+        </li>
+      </ul>
+
       <h2>Who we share it with</h2>
       <p>
         We don&apos;t sell your data or use it for advertising. Only staff who need it
         can see your case, and only reviewers can open documents, after two-factor
         sign-in. Service providers that process data for us under contract:
-        Supabase (database, storage, sign-in), Vercel (hosting), Paystack
+        Supabase (database, storage, sign-in), Netlify (hosting), Paystack
         (payments), Sentry (error monitoring, with personal data removed) and our
         email provider. Some process data outside Kenya; we keep a record of each
         transfer and its safeguards as the Data Protection Act requires. We also
@@ -115,7 +164,7 @@ export default async function PrivacyPage() {
 
       <h2>How we protect your data</h2>
       <ul>
-        <li>Documents are in private storage, opened only through links that expire after 5 minutes.</li>
+        <li>Documents are in private storage, opened only through short-lived links.</li>
         <li>Staff sign in with a password and an authenticator code; each role sees only what it needs.</li>
         <li>Every change to a case and every staff action is logged.</li>
       </ul>
