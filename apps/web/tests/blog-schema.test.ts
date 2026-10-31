@@ -15,6 +15,7 @@ function post(slug: string, links: string[], over: Partial<RawPost["data"]> = {}
       answer: { question: "What do I need?", text: "A short, direct answer." },
       tldr: ["One point.", "Another point."],
       mistake: { title: "A mistake", body: "What goes wrong and how to avoid it." },
+      sources: [{ title: "Official portal", url: "https://www.etakenya.go.ke" }],
       published: "2026-10-30",
       ...over,
     },
@@ -45,7 +46,7 @@ describe("blog validator", () => {
     const posts = valid();
     posts[0] = post("a", ["b", "c"], {}, "## One\n\nOnly [one](/blog/traveler/b).\n\n<CommonMistake />\n\n## Two\n\nNo product link.\n");
     const problems = validatePosts(posts).join("\n");
-    expect(problems).toMatch(/at least two other posts \(found 1\)/);
+    expect(problems).toMatch(/link to at least two other posts in the text \(found 1\)/);
     expect(problems).toMatch(/at least one product page/);
   });
 
@@ -72,5 +73,37 @@ describe("related posts", () => {
       post("d", ["a", "b"], { tags: ["fees"], draft: true }),
     ].map(toPost);
     expect(relatedPosts(all[0], all).map((p) => p.slug)).toEqual(["c", "b"]);
+  });
+});
+
+describe("rev.md rules", () => {
+  it("limit titles to 60 characters, answers to 60 words and mistakes to 40", () => {
+    const posts = valid();
+    posts[0] = post("a", ["b", "c"], {
+      title: "A".repeat(61),
+      answer: { question: "What do I need?", text: "word ".repeat(61) },
+      mistake: { title: "A mistake", body: "word ".repeat(41) },
+    }, posts[0].body);
+    const problems = validatePosts(posts).join("\n");
+    expect(problems).toMatch(/title is required \(10–60/);
+    expect(problems).toMatch(/at most 60 words \(now 61\)/);
+    expect(problems).toMatch(/mistake.body must be at most 40 words/);
+  });
+
+  it("need the first sentence to answer the question", () => {
+    const posts = valid();
+    posts[0] = post("a", ["b", "c"], {
+      answer: { question: "Does a transit passenger need an eTA?", text: "It depends. Transit passengers who stay airside don't." },
+    }, posts[0].body);
+    expect(validatePosts(posts).join("\n")).toMatch(/first sentence/);
+  });
+
+  it("need sources, no future dates and no promises we can't keep", () => {
+    const posts = valid();
+    posts[2] = post("c", ["a", "b"], { sources: [], updated: "2999-01-01" }, posts[2].body + "\nWe apply for you, with guaranteed approval.\n");
+    const problems = validatePosts(posts, "2026-10-30").join("\n");
+    expect(problems).toMatch(/sources: list at least one source/);
+    expect(problems).toMatch(/updated can't be in the future/);
+    expect(problems).toMatch(/guaranteed approval", "apply for you/);
   });
 });

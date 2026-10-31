@@ -1,3 +1,5 @@
+import { formatWhen } from "@/lib/format-when";
+
 export interface ThreadMessage {
   id: string;
   authorRole: "traveler" | "staff" | "system";
@@ -36,14 +38,14 @@ export function MessageThread({
               : "eTAhelp team";
         return (
           <li key={m.id} className={`p-3 rounded-md border text-sm ${KIND_STYLE[m.kind]}`}>
-            <p className="text-xs text-[var(--color-muted-fg)] mb-1">
+            <p className="text-xs text-[var(--color-muted-fg)] mb-1 break-words">
               {who}
               {m.kind === "correction_request" && " · correction requested"}
               {m.kind === "internal_note" && " · internal note (staff only)"}
               {" · "}
-              {new Date(m.createdAt).toLocaleString("en-KE")}
+              {formatWhen(m.createdAt)}
             </p>
-            <p className="whitespace-pre-wrap">{m.body}</p>
+            <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{m.body}</p>
           </li>
         );
       })}

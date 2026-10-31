@@ -1,3 +1,5 @@
+import { formatWhen } from "@/lib/format-when";
+
 export interface TimelineEvent {
     id: string;
     eventType: string;
@@ -15,13 +17,13 @@ export interface TimelineEvent {
         {events.map((e) => (
           <li key={e.id} className="flex gap-3 text-sm">
             <span className="w-2 h-2 rounded-full mt-1.5 bg-[var(--color-primary)] shrink-0" />
-            <div>
-              <p className="font-medium">{e.eventType.replace(/_/g, " ")}</p>
+            <div className="min-w-0">
+              <p className="font-medium break-words">{e.eventType.replace(/_/g, " ")}</p>
               {e.toStatus && (
                 <p className="text-xs text-[var(--color-muted-fg)]">→ {e.toStatus}</p>
               )}
               <p className="text-xs text-[var(--color-muted-fg)]">
-                {new Date(e.createdAt).toLocaleString()}
+                {formatWhen(e.createdAt)}
               </p>
             </div>
           </li>

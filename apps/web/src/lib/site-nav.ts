@@ -34,7 +34,6 @@ export const NAV_RIGHT: NavGroup[] = [
     label: "Help",
     items: [
       { href: "/faq", label: "FAQs", description: "Quick answers to common questions" },
-      { href: "/blog", label: "Guides", description: "Answer-first guides for travelers and businesses" },
       { href: "/help", label: "Help Centre", description: "Policies, help and official resources" },
       { href: "/contact", label: "Contact support", description: "Write to our team; we reply by email" },
       { href: "/help#assistance", label: "Application assistance", description: "Getting help with a case you've started" },
@@ -51,6 +50,9 @@ export const NAV_RIGHT: NavGroup[] = [
     ],
   },
 ];
+
+/** Single links (no dropdown), shown after the left-hand menus. */
+export const NAV_LINKS: { href: string; label: string }[] = [{ href: "/blog", label: "Blog" }];
 
 export const NAV_GROUPS = [...NAV_LEFT, ...NAV_RIGHT];
 

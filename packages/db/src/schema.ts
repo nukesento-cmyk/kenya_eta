@@ -1,4 +1,5 @@
 import {
+    type AnyPgColumn,
     pgEnum,
     pgTable,
     uuid,
@@ -10,6 +11,7 @@ import {
     uniqueIndex,
     index,
     check,
+    date,
   } from "drizzle-orm/pg-core";
   import { sql } from "drizzle-orm";
   import type { RequirementDefinition, BrandConfig } from "@etahelp/validation";
@@ -67,6 +69,8 @@ import {
     "failed",
     "refunded",
     "cancelled",
+    // eTAhelp Business: charged to the organisation's monthly invoice instead of paid up front.
+    "invoiced",
   ]);
   
   export const paymentProviderEnum = pgEnum("payment_provider", [
@@ -182,6 +186,18 @@ import {
       name: text("name").notNull(),
       slug: text("slug").notNull(),
       planTier: planTierEnum("plan_tier").default("starter").notNull(),
+      // What kind of organisation it says it is (travel agency, company…); free text from a fixed list.
+      kind: text("kind"),
+      createdByUserId: uuid("created_by_user_id").references(() => profiles.id, {
+        onDelete: "set null",
+      }),
+      // Set by eTAhelp staff: members keep read access but can't start or pay for cases.
+      suspendedAt: timestamp("suspended_at", { withTimezone: true }),
+      // Monthly invoicing, turned on by staff for trusted organisations, up to a credit limit.
+      invoiceBilling: boolean("invoice_billing").default(false).notNull(),
+      creditLimitMinor: integer("credit_limit_minor"),
+      // Where invoices go (default: the organisation's owners).
+      billingEmail: text("billing_email"),
       createdAt: timestamp("created_at", { withTimezone: true })
         .defaultNow()
         .notNull(),
@@ -212,10 +228,38 @@ import {
     },
     (t) => [
       uniqueIndex("org_members_org_user_uidx").on(t.organizationId, t.userId),
+      // A person can be in several organisations; they switch between them on /org.
       index("org_members_user_idx").on(t.userId),
     ],
   ).enableRLS();
   
+  // Invitations to join an organisation. Only a hash of the emailed token is stored.
+  export const organizationInvites = pgTable(
+    "organization_invites",
+    {
+      id: uuid("id").defaultRandom().primaryKey(),
+      organizationId: uuid("organization_id")
+        .notNull()
+        .references(() => organizations.id, { onDelete: "cascade" }),
+      email: text("email").notNull(),
+      role: organizationRoleEnum("role").default("member").notNull(),
+      tokenHash: text("token_hash").notNull(),
+      invitedByUserId: uuid("invited_by_user_id").references(() => profiles.id, {
+        onDelete: "set null",
+      }),
+      createdAt: timestamp("created_at", { withTimezone: true })
+        .defaultNow()
+        .notNull(),
+      expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+      acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+      revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    },
+    (t) => [
+      uniqueIndex("org_invites_token_hash_uidx").on(t.tokenHash),
+      index("org_invites_org_idx").on(t.organizationId),
+    ],
+  ).enableRLS();
+
   // ─── Requirements ────────────────────────────────────────────────
   
   export const requirementSets = pgTable(
@@ -294,6 +338,11 @@ import {
         () => profiles.id,
         { onDelete: "set null" },
       ),
+      // eTAhelp Business: the organisation member looking after the case (gets its emails).
+      orgAssigneeUserId: uuid("org_assignee_user_id").references(
+        () => profiles.id,
+        { onDelete: "set null" },
+      ),
       status: caseStatusEnum("status").default("draft").notNull(),
       answers: jsonb("answers")
         .$type<Record<string, unknown>>()
@@ -314,6 +363,61 @@ import {
       index("cases_requirement_version_idx").on(t.requirementVersionId),
       index("cases_status_updated_idx").on(t.status, t.updatedAt),
       index("cases_assigned_status_idx").on(t.assignedToUserId, t.status),
+    ],
+  ).enableRLS();
+
+  // The traveler an organisation applies for, and their confirmation.
+  // An organisation's case can't be paid for until the traveler has checked
+  // the details and confirmed (consent under the Data Protection Act), and a
+  // confirmation only counts for the answers it was given on (answers hash).
+  export const TRAVELER_CONSENT_STATUSES = ["not_requested", "pending", "confirmed", "declined"] as const;
+  export type TravelerConsentStatus = (typeof TRAVELER_CONSENT_STATUSES)[number];
+
+  export const caseTravelers = pgTable(
+    "case_travelers",
+    {
+      caseId: uuid("case_id")
+        .primaryKey()
+        .references(() => cases.id, { onDelete: "cascade" }),
+      organizationId: uuid("organization_id")
+        .notNull()
+        .references(() => organizations.id, { onDelete: "cascade" }),
+      fullName: text("full_name").notNull(),
+      email: text("email").notNull(),
+      consentStatus: text("consent_status")
+        .$type<TravelerConsentStatus>()
+        .default("not_requested")
+        .notNull(),
+      consentTokenHash: text("consent_token_hash"),
+      consentTokenExpiresAt: timestamp("consent_token_expires_at", { withTimezone: true }),
+      consentRequestedAt: timestamp("consent_requested_at", { withTimezone: true }),
+      consentRequestedByUserId: uuid("consent_requested_by_user_id").references(() => profiles.id, {
+        onDelete: "set null",
+      }),
+      consentRespondedAt: timestamp("consent_responded_at", { withTimezone: true }),
+      // Hash of the answers the traveler confirmed; any later change needs a new confirmation.
+      consentAnswersHash: text("consent_answers_hash"),
+      consentDeclineReason: text("consent_decline_reason"),
+      // A separate link for the traveler to upload their own documents
+      // (passport page, photo…) while the organisation prepares the case.
+      uploadTokenHash: text("upload_token_hash"),
+      uploadTokenExpiresAt: timestamp("upload_token_expires_at", { withTimezone: true }),
+      uploadRequestedAt: timestamp("upload_requested_at", { withTimezone: true }),
+      uploadRequestedByUserId: uuid("upload_requested_by_user_id").references(() => profiles.id, {
+        onDelete: "set null",
+      }),
+      createdAt: timestamp("created_at", { withTimezone: true })
+        .defaultNow()
+        .notNull(),
+    },
+    (t) => [
+      uniqueIndex("case_travelers_token_hash_uidx").on(t.consentTokenHash),
+      uniqueIndex("case_travelers_upload_token_hash_uidx").on(t.uploadTokenHash),
+      index("case_travelers_org_idx").on(t.organizationId),
+      check(
+        "case_travelers_consent_status",
+        sql`${t.consentStatus} in ('not_requested', 'pending', 'confirmed', 'declined')`,
+      ),
     ],
   ).enableRLS();
 
@@ -477,6 +581,10 @@ import {
       reference: text("reference").notNull(),
       // Terms + refund policy version the traveler agreed to when paying.
       termsVersion: text("terms_version"),
+      // eTAhelp Business: a case charged to this invoice (status "invoiced")…
+      invoiceId: uuid("invoice_id").references((): AnyPgColumn => invoices.id, { onDelete: "set null" }),
+      // …or a payment that settles this invoice (no case).
+      settlesInvoiceId: uuid("settles_invoice_id").references((): AnyPgColumn => invoices.id, { onDelete: "set null" }),
       createdAt: timestamp("created_at", { withTimezone: true })
         .defaultNow()
         .notNull(),
@@ -485,10 +593,46 @@ import {
       uniqueIndex("orders_reference_uidx").on(t.reference),
       index("orders_brand_created_idx").on(t.brandId, t.createdAt),
       index("orders_owner_created_idx").on(t.ownerUserId, t.createdAt),
+      index("orders_invoice_idx").on(t.invoiceId),
       check("orders_positive_amount", sql`${t.amountMinor} > 0`),
     ],
   ).enableRLS();
   
+  // eTAhelp Business: one invoice per organisation per calendar month (Nairobi
+  // time). Cases are added while it's "open"; on the 1st it's "issued" with a
+  // frozen total and due date; it becomes "paid" by Paystack or bank transfer.
+  export const INVOICE_STATUSES = ["open", "issued", "paid", "void"] as const;
+  export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
+
+  export const invoices = pgTable(
+    "invoices",
+    {
+      id: uuid("id").defaultRandom().primaryKey(),
+      organizationId: uuid("organization_id")
+        .notNull()
+        .references(() => organizations.id, { onDelete: "restrict" }),
+      number: text("number").notNull(),
+      status: text("status").$type<InvoiceStatus>().default("open").notNull(),
+      currency: text("currency").notNull(),
+      periodStart: timestamp("period_start", { withTimezone: true }).notNull(),
+      periodEnd: timestamp("period_end", { withTimezone: true }).notNull(),
+      totalMinor: integer("total_minor"),
+      issuedAt: timestamp("issued_at", { withTimezone: true }),
+      dueAt: timestamp("due_at", { withTimezone: true }),
+      paidAt: timestamp("paid_at", { withTimezone: true }),
+      paidMethod: text("paid_method"),
+      paidNote: text("paid_note"),
+      markedPaidByUserId: uuid("marked_paid_by_user_id").references(() => profiles.id, { onDelete: "set null" }),
+      createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    },
+    (t) => [
+      uniqueIndex("invoices_number_uidx").on(t.number),
+      uniqueIndex("invoices_org_period_currency_uidx").on(t.organizationId, t.periodStart, t.currency),
+      index("invoices_status_idx").on(t.status),
+      check("invoices_status_check", sql`${t.status} in ('open', 'issued', 'paid', 'void')`),
+    ],
+  ).enableRLS();
+
   export const payments = pgTable(
     "payments",
     {
@@ -617,6 +761,25 @@ import {
       onDelete: "set null",
     }),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  }).enableRLS();
+
+  // ─── Blog assignments ────────────────────────────────────────────
+  // Who is writing which post. Posts themselves are files in the repository
+  // (apps/web/content/blog); this only tracks the work.
+
+  export const blogAssignments = pgTable("blog_assignments", {
+    id: uuid("id").primaryKey().defaultRandom(),
+    stream: text("stream").notNull(),
+    category: text("category").notNull(),
+    slug: text("slug").notNull().unique(),
+    title: text("title").notNull(),
+    question: text("question").notNull(),
+    brief: text("brief"),
+    dueOn: date("due_on"),
+    assigneeUserId: uuid("assignee_user_id").references(() => profiles.id, { onDelete: "set null" }),
+    createdByUserId: uuid("created_by_user_id").references(() => profiles.id, { onDelete: "set null" }),
+    pullRequestUrl: text("pull_request_url"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   }).enableRLS();
 
   // ─── Email outbox ────────────────────────────────────────────────

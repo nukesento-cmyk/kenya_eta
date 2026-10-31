@@ -28,6 +28,7 @@ test.describe("common pages", () => {
       ["Terms", "/terms", /Terms of Service/],
       ["Refunds", "/refunds", /Refund & cancellation policy/],
       ["Cookies", "/cookies", /Cookie notice/],
+      ["Blog", "/blog", /Kenya eTA guides/],
       ["Official Resources", "/resources", /Official resources/],
     ];
     for (const [label, href, heading] of pages) {
@@ -95,6 +96,9 @@ test.describe("common pages", () => {
     await expect(about).toHaveAttribute("aria-expanded", "false");
     await expect(about).toBeFocused();
 
+    // The blog is one click away, as a plain link.
+    await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Blog", exact: true })).toHaveAttribute("href", "/blog");
+
     // Account actions sit apart from the site menus.
     await expect(page.getByRole("navigation", { name: "Account" }).getByRole("link", { name: "Sign in" })).toBeVisible();
   });
@@ -132,7 +136,7 @@ test.describe("common pages", () => {
       await expect(page.getByRole("heading", { level: 2, name: heading })).toBeVisible();
     }
     // Business features are presented honestly as early access.
-    await expect(page.locator("#for-businesses").getByText("Early access")).toBeVisible();
+    await expect(page.locator("#for-businesses").getByText("Now open")).toBeVisible();
 
     // Every "Start my application" goes to sign-up for a visitor.
     const starts = page.getByRole("link", { name: "Start my application" });
@@ -141,8 +145,8 @@ test.describe("common pages", () => {
 
     // Pricing: Guided and Assisted start a case; Complex starts a conversation.
     await expect(page.getByRole("link", { name: "Start application" })).toHaveCount(2);
-    await expect(page.getByRole("link", { name: "Talk to us" })).toHaveAttribute("href", "/contact");
-    await expect(page.getByText(/Government eTA fees \(currently USD 30\) are separate/)).toBeVisible();
+    await expect(page.getByRole("link", { name: "Talk to us", exact: true })).toHaveAttribute("href", "/contact");
+    await expect(page.getByText(/The government eTA fee is separate: it's set by the Government of Kenya/)).toBeVisible();
 
     // "For businesses" jumps to the business lane.
     await page.getByRole("link", { name: "For businesses" }).first().click();

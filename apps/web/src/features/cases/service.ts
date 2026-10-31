@@ -1,9 +1,11 @@
-import { and, desc, eq, inArray, isNull, type SQL } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, or, type SQL } from "drizzle-orm";
 import {
   brands,
   caseEvents,
+  caseTravelers,
   cases,
   documents,
+  organizationMembers,
   requirementVersions,
   requirementSets,
   serviceCatalog,
@@ -28,6 +30,32 @@ export interface CreateCaseInput {
   brandId: string;
   /** Assistance tier: a service_catalog.code, e.g. "guided_self_service". */
   serviceCode: string;
+  /** eTAhelp Business: the organisation applying, and the traveler it applies for. */
+  organizationId?: string;
+  traveler?: { fullName: string; email: string };
+  /** Answers to start with (bulk import); already validated by the caller. */
+  answers?: Record<string, unknown>;
+}
+
+/**
+ * Who may open a case: the person who owns it, or any member of the
+ * organisation it belongs to. Every traveler-side read and write goes
+ * through this (getCaseForUser, saveAnswers), so it's the one place to change.
+ */
+export function caseAccess(userId: string): SQL {
+  return or(
+    eq(cases.ownerUserId, userId),
+    and(
+      isNotNull(cases.organizationId),
+      inArray(
+        cases.organizationId,
+        db
+          .select({ id: organizationMembers.organizationId })
+          .from(organizationMembers)
+          .where(eq(organizationMembers.userId, userId)),
+      ),
+    ),
+  )!;
 }
 
 export async function getPublishedRequirementVersion(requirementSetCode: string) {
@@ -73,25 +101,39 @@ export async function createCase(input: CreateCaseInput) {
       .values({
         brandId: input.brandId,
         ownerUserId: input.ownerUserId,
+        organizationId: input.organizationId ?? null,
         requirementVersionId: version.id,
         serviceCatalogId: service.id,
         status: "draft",
-        answers: {},
+        answers: input.answers ?? {},
       })
       .returning({ id: cases.id });
+
+    if (input.organizationId && input.traveler) {
+      await tx.insert(caseTravelers).values({
+        caseId: row.id,
+        organizationId: input.organizationId,
+        fullName: input.traveler.fullName,
+        email: input.traveler.email,
+      });
+    }
 
     await tx.insert(caseEvents).values({
       caseId: row.id,
       actorUserId: input.ownerUserId,
       eventType: "case_created",
       toStatus: "draft",
-      metadata: { serviceCode: input.serviceCode },
+      metadata: {
+        serviceCode: input.serviceCode,
+        ...(input.organizationId ? { organizationId: input.organizationId } : {}),
+      },
     });
 
     return row;
   });
 }
 
+/** A person's own cases (not their organisation's: those are on /org). */
 export async function listCasesForUser(ownerUserId: string) {
   return db
     .select({
@@ -102,7 +144,7 @@ export async function listCasesForUser(ownerUserId: string) {
     })
     .from(cases)
     .leftJoin(serviceCatalog, eq(cases.serviceCatalogId, serviceCatalog.id))
-    .where(and(eq(cases.ownerUserId, ownerUserId), isNull(cases.deletedAt)))
+    .where(and(eq(cases.ownerUserId, ownerUserId), isNull(cases.organizationId), isNull(cases.deletedAt)))
     .orderBy(desc(cases.createdAt));
 }
 
@@ -119,6 +161,8 @@ async function loadCase(where: SQL) {
       id: cases.id,
       brandId: cases.brandId,
       ownerUserId: cases.ownerUserId,
+      organizationId: cases.organizationId,
+      orgAssigneeUserId: cases.orgAssigneeUserId,
       assignedToUserId: cases.assignedToUserId,
       status: cases.status,
       answers: cases.answers,
@@ -146,11 +190,11 @@ async function loadCase(where: SQL) {
   return row ?? null;
 }
 
-/** A case the given traveler owns, or null. */
-export async function getCaseForUser(caseId: string, ownerUserId: string) {
+/** A case the given person may open (theirs, or their organisation's), or null. */
+export async function getCaseForUser(caseId: string, userId: string) {
   // A malformed id would make Postgres throw (500) instead of "not found".
   if (!isUuid(caseId)) return null;
-  return loadCase(and(eq(cases.id, caseId), eq(cases.ownerUserId, ownerUserId))!);
+  return loadCase(and(eq(cases.id, caseId), caseAccess(userId))!);
 }
 
 /** Any case, for staff. Callers must check staff permissions first. */
@@ -184,7 +228,7 @@ export async function listCaseEvents(caseId: string) {
 /** Saves answers only while the traveler is allowed to edit the case. */
 export async function saveAnswers(
   caseId: string,
-  ownerUserId: string,
+  userId: string,
   answers: Record<string, unknown>,
 ) {
   const updated = await db
@@ -193,7 +237,7 @@ export async function saveAnswers(
     .where(
       and(
         eq(cases.id, caseId),
-        eq(cases.ownerUserId, ownerUserId),
+        caseAccess(userId),
         inArray(cases.status, [...TRAVELER_EDITABLE_STATUSES]),
       ),
     )

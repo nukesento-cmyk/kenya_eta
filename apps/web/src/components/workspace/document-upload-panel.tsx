@@ -23,6 +23,11 @@ interface Props {
   describedBy?: string;
   invalid?: boolean;
   disabled?: boolean;
+  /**
+   * A traveler's upload link (eTAhelp Business): upload with the link's token
+   * instead of a signed-in session. The server attaches each file itself.
+   */
+  uploadToken?: string;
 }
 
 const TYPE_NAMES: Record<string, string> = {
@@ -50,7 +55,10 @@ export function DocumentUploadPanel({
   describedBy,
   invalid,
   disabled,
+  uploadToken,
 }: Props) {
+  const api = uploadToken ? "/api/traveler-upload" : "/api/documents";
+  const who = uploadToken ? { token: uploadToken } : { caseId };
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [dragging, setDragging] = useState(false);
@@ -73,13 +81,14 @@ export function DocumentUploadPanel({
     setBusy(true);
     setStatus("Uploading…");
     try {
-      const urlRes = await fetch("/api/documents/upload-url", {
+      const urlRes = await fetch(`${api}/upload-url`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ caseId, questionId, filename: file.name, mimeType: file.type, sizeBytes: file.size }),
+        body: JSON.stringify({ ...who, questionId, filename: file.name, mimeType: file.type, sizeBytes: file.size }),
       });
       if (!urlRes.ok) {
-        setStatus(`Upload failed: ${await urlRes.text()}`);
+        const body = await urlRes.json().catch(() => null);
+        setStatus(`Upload failed: ${body?.error ?? "please try again."}`);
         return;
       }
       const { uploadUrl, storageKey } = (await urlRes.json()) as { uploadUrl: string; storageKey: string };
@@ -91,10 +100,10 @@ export function DocumentUploadPanel({
       }
 
       setStatus("Checking the file…");
-      const regRes = await fetch("/api/documents/register", {
+      const regRes = await fetch(`${api}/register`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ caseId, questionId, storageKey, originalName: file.name, mimeType: file.type, sizeBytes: file.size }),
+        body: JSON.stringify({ ...who, questionId, storageKey, originalName: file.name, mimeType: file.type, sizeBytes: file.size }),
       });
       if (!regRes.ok) {
         const body = await regRes.json().catch(() => null);
@@ -169,7 +178,7 @@ export function DocumentUploadPanel({
               <FileText aria-hidden="true" className="size-4 shrink-0 text-[var(--color-muted-fg)]" />
               <span className="min-w-0 flex-1 truncate">{known[id]?.name ?? "Uploaded document"}</span>
               <Check aria-hidden="true" className="size-4 text-[var(--app-green-ink)]" />
-              {!disabled && (
+              {!disabled && !uploadToken && (
                 <button
                   type="button"
                   onClick={() => onChange(value.filter((v) => v !== id))}

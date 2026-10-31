@@ -39,6 +39,20 @@ function Target({
   }
   if (targetType === "profile") return <span className="break-all">{targetEmail ?? "Deleted account"}</span>;
   if (targetType === "brand") return <span>Site settings</span>;
+  if (targetType === "organization" && targetId) {
+    return (
+      <Link href={`/admin/organizations/${targetId}`} className="underline">
+        {typeof metadata.name === "string" ? metadata.name : `Organisation ${targetId.slice(0, 8)}`}
+      </Link>
+    );
+  }
+  if (targetType === "blog_post" && typeof metadata.slug === "string" && typeof metadata.stream === "string") {
+    return (
+      <Link href={`/blog/${metadata.stream}/${metadata.slug}`} className="break-all underline">
+        {typeof metadata.title === "string" && metadata.title ? metadata.title : metadata.slug}
+      </Link>
+    );
+  }
   return <span>{targetType}</span>;
 }
 

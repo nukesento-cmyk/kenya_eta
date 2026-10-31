@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { PageHeader } from "@/components/page-header";
 import { CaseTable } from "@/components/case-table";
 import { listCasesForUser } from "@/features/cases/service";
+import { PageLoader } from "@/components/approval-loader";
 
 async function CasesContent() {
   await connection();
@@ -16,7 +17,7 @@ export default function CasesPage() {
   return (
     <div>
       <PageHeader title="My cases" description="Every assistance request you've created." />
-      <Suspense fallback={<p className="text-sm text-[var(--color-muted-fg)]">Loading cases…</p>}>
+      <Suspense fallback={<PageLoader label="Loading your cases…" />}>
         <CasesContent />
       </Suspense>
     </div>

@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown, X } from "lucide-react";
-import { groupIsCurrent, NAV_GROUPS } from "@/lib/site-nav";
+import { groupIsCurrent, NAV_GROUPS, NAV_LINKS } from "@/lib/site-nav";
 
 /**
  * Phones and tablets: a "Menu" button that opens a drawer from the left.
@@ -152,6 +152,17 @@ export function NavDrawer({ brand, children }: { brand: React.ReactNode; childre
                   </li>
                 );
               })}
+              {NAV_LINKS.map((l) => (
+                <li key={l.href} className="border-b border-[var(--app-line)] last:border-b-0">
+                  <Link
+                    href={l.href}
+                    onClick={() => setOpen(false)}
+                    className="flex w-full items-center px-2 py-4 text-base font-medium"
+                  >
+                    {l.label}
+                  </Link>
+                </li>
+              ))}
             </ul>
           </nav>
         </div>

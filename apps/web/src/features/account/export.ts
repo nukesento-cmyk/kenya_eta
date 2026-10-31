@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne } from "drizzle-orm";
 import {
   caseEvents,
   caseMessages,
@@ -46,7 +46,9 @@ export async function buildAccountExport(userId: string) {
     })
     .from(cases)
     .leftJoin(serviceCatalog, eq(cases.serviceCatalogId, serviceCatalog.id))
-    .where(eq(cases.ownerUserId, userId))
+    // An organisation's cases hold its travelers' details, not the member's:
+    // they aren't part of the member's own data.
+    .where(and(eq(cases.ownerUserId, userId), isNull(cases.organizationId)))
     .orderBy(desc(cases.createdAt));
   const caseIds = caseRows.map((c) => c.id);
 

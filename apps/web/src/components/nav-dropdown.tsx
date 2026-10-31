@@ -122,3 +122,20 @@ export function NavDropdown({ group, align = "left" }: { group: NavGroup; align?
     </div>
   );
 }
+
+/** A plain header link (no dropdown), styled like the menu buttons. */
+export function NavLink({ href, label }: { href: string; label: string }) {
+  const pathname = usePathname();
+  const current = pathname === href || pathname.startsWith(`${href}/`);
+  return (
+    <Link
+      href={href}
+      aria-current={current ? "page" : undefined}
+      className={`inline-flex items-center rounded-full px-3.5 py-2 text-sm transition-colors duration-200 hover:text-[var(--color-fg)] ${
+        current ? "font-medium text-[var(--color-fg)]" : "text-[color-mix(in_srgb,var(--color-fg)_72%,transparent)]"
+      }`}
+    >
+      {label}
+    </Link>
+  );
+}

@@ -16,6 +16,7 @@ const NAV: { href: string; label: string; icon: StaffNavIcon; permission: Permis
   { href: "/admin", label: "Overview", icon: "overview", permission: "cases.view" },
   { href: "/admin/cases", label: "Cases", icon: "cases", permission: "cases.view" },
   { href: "/admin/payments", label: "Payments", icon: "payments", permission: "payments.view" },
+  { href: "/admin/organizations", label: "Organisations", icon: "organizations", permission: "organizations.view" },
   { href: "/admin/staff", label: "Staff", icon: "staff", permission: "staff.manage" },
   { href: "/admin/appearance", label: "Appearance", icon: "appearance", permission: "settings.manage" },
   { href: "/admin/emails", label: "Email addresses", icon: "emails", permission: "settings.manage" },

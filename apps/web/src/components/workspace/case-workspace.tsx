@@ -27,6 +27,8 @@ export interface WorkspacePayment {
   paid: boolean;
   checkoutHref: string;
   receiptHref: string;
+  /** Why payment isn't possible yet, beyond missing answers (e.g. waiting for the traveler). */
+  note?: string | null;
 }
 
 interface Props {
@@ -44,6 +46,8 @@ interface Props {
   /** Server-rendered overview: status, next steps, messages, timeline. */
   overview: React.ReactNode;
   payment: WorkspacePayment | null;
+  /** Where the sidebar's "back" link goes (default: My Cases). */
+  backLink?: { href: string; label: string };
   saveAction: (caseId: string, answers: Answers) => Promise<SaveResult>;
   submitAction: (caseId: string, answers: Answers) => Promise<void | SaveResult>;
 }
@@ -200,6 +204,7 @@ export function CaseWorkspace(props: Props) {
       current={current}
       onSelect={go}
       locked={!editable}
+      back={props.backLink}
     />
   );
 
@@ -437,6 +442,9 @@ function ReviewStep(
           <div className="rounded-xl bg-[var(--app-navy-tint)] p-4 text-sm leading-6">
             <p className="font-medium">What happens next</p>
             <p className="text-[var(--color-muted-fg)]">{props.config.afterSubmit}</p>
+            {payment?.note && !payment.paid && (
+              <p className="mt-2 font-medium text-amber-900">{payment.note}</p>
+            )}
             {payment && !payment.paid && (
               <p className="mt-2 text-[var(--color-muted-fg)]">
                 eTAhelp service fee: <strong className="text-[var(--color-fg)]">{payment.amount}</strong>. The

@@ -28,7 +28,7 @@ const LINK_GROUPS: { heading: string; links: { href: string; label: string }[] }
   {
     heading: "Resources",
     links: [
-      { href: "/blog", label: "Guides" },
+      { href: "/blog", label: "Blog" },
       { href: "/resources", label: "Official Resources" },
     ],
   },

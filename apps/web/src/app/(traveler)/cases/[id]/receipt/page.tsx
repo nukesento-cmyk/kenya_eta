@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
-import { orders, payments, profiles, refunds } from "@etahelp/db";
+import { invoices, orders, organizations, payments, profiles, refunds } from "@etahelp/db";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { getActiveBrand } from "@/lib/brand-resolver";
@@ -49,14 +49,44 @@ async function ReceiptContent({ params }: { params: Promise<{ id: string }> }) {
   const caseRow = await getCaseForUser(caseId, user.id);
   if (!caseRow) notFound();
 
-  // Prefer the paid order; otherwise show the most recent attempt.
+  // Prefer the paid order; otherwise show the most recent attempt. (The case
+  // check above already limits this to the case's owner or its organisation.)
   const [order] = await db
     .select()
     .from(orders)
-    .where(and(eq(orders.caseId, caseId), eq(orders.ownerUserId, user.id)))
-    .orderBy(sql`(${orders.status} in ('paid', 'refunded')) desc`, desc(orders.createdAt))
+    .where(eq(orders.caseId, caseId))
+    .orderBy(sql`(${orders.status} in ('paid', 'refunded', 'invoiced')) desc`, desc(orders.createdAt))
     .limit(1);
   if (!order) notFound();
+
+  // eTAhelp Business: charged to the organisation's monthly invoice; the invoice is the bill.
+  if (order.status === "invoiced") {
+    const [inv] = order.invoiceId
+      ? await db.select({ id: invoices.id, number: invoices.number, status: invoices.status }).from(invoices).where(eq(invoices.id, order.invoiceId)).limit(1)
+      : [];
+    return (
+      <div className="max-w-md space-y-4">
+        <div className="space-y-2 rounded-md border border-[var(--color-muted)] p-4 text-sm">
+          <p className="text-base font-semibold">On your organisation&apos;s invoice</p>
+          <p>
+            <strong>Amount:</strong> {formatMoney(order.amountMinor, order.currency)}
+          </p>
+          {inv && (
+            <p>
+              <strong>Invoice:</strong>{" "}
+              <Link href={`/org/billing/invoices/${inv.id}`} className="underline">
+                {inv.number}
+              </Link>{" "}
+              ({inv.status === "open" ? "this month's, not issued yet" : inv.status})
+            </p>
+          )}
+        </div>
+        <Link href={`/cases/${caseId}`} className="block text-sm underline">
+          Back to the case
+        </Link>
+      </div>
+    );
+  }
 
   const isPaid = order.status === "paid" || order.status === "refunded";
   const ref = caseId.slice(0, 8);
@@ -95,11 +125,11 @@ async function ReceiptContent({ params }: { params: Promise<{ id: string }> }) {
     );
   }
 
-  const [[profile], [payment], refundRows] = await Promise.all([
+  const [[profile], [payment], refundRows, [org]] = await Promise.all([
     db
       .select({ fullName: profiles.fullName, email: profiles.email })
       .from(profiles)
-      .where(eq(profiles.id, user.id))
+      .where(eq(profiles.id, order.ownerUserId))
       .limit(1),
     db
       .select({ createdAt: payments.createdAt })
@@ -117,6 +147,10 @@ async function ReceiptContent({ params }: { params: Promise<{ id: string }> }) {
       .from(refunds)
       .where(eq(refunds.orderId, order.id))
       .orderBy(desc(refunds.createdAt)),
+    // eTAhelp Business: billed to the organisation, paid by one of its members.
+    order.organizationId
+      ? db.select({ name: organizations.name }).from(organizations).where(eq(organizations.id, order.organizationId)).limit(1)
+      : Promise.resolve([] as { name: string }[]),
   ]);
 
   const { config } = getActiveBrand();
@@ -144,8 +178,20 @@ async function ReceiptContent({ params }: { params: Promise<{ id: string }> }) {
           <dd className="font-mono break-all">{order.reference}</dd>
           <dt className="text-[var(--color-muted-fg)]">Billed to</dt>
           <dd>
-            {profile?.fullName ? `${profile.fullName}, ` : ""}
-            {profile?.email ?? user.email}
+            {org ? (
+              <>
+                {org.name}
+                <span className="block text-[var(--color-muted-fg)]">
+                  Paid by {profile?.fullName ? `${profile.fullName}, ` : ""}
+                  {profile?.email ?? ""}
+                </span>
+              </>
+            ) : (
+              <>
+                {profile?.fullName ? `${profile.fullName}, ` : ""}
+                {profile?.email ?? user.email}
+              </>
+            )}
           </dd>
           <dt className="text-[var(--color-muted-fg)]">Case</dt>
           <dd>{ref}</dd>

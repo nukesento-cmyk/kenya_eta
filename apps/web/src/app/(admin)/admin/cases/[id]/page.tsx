@@ -23,6 +23,10 @@ import {
 } from "@/features/cases/workflow";
 import { getProfileEmail, listAssignableStaff } from "@/features/admin/cases";
 import { getPaidOrderForCase } from "@/features/orders/service";
+import { getCaseTraveler } from "@/features/org/cases";
+import { removeFromInvoiceAction } from "@/app/(admin)/admin/organizations/actions";
+import { consentCovers } from "@/lib/org/consent";
+import { formatWhen } from "@/lib/format-when";
 import { getLatestRefundForCase, listDuplicatePayments } from "@/features/refunds/service";
 import {
   assignAction,
@@ -55,7 +59,7 @@ async function Detail({
   const canRefund = roleHas(role, "payments.refund");
   const canAssign = roleHas(role, "cases.assign");
 
-  const [events, messages, travelerEmail, assigneeEmail, paidOrder, docs, refund, assignable, duplicates] =
+  const [events, messages, travelerEmail, assigneeEmail, paidOrder, docs, refund, assignable, duplicates, orgTraveler] =
     await Promise.all([
       listCaseEvents(c.id),
       canReadMessages ? listCaseMessages(c.id, { includeInternal: true }) : Promise.resolve([]),
@@ -66,6 +70,7 @@ async function Detail({
       getLatestRefundForCase(c.id),
       canAssign ? listAssignableStaff() : Promise.resolve([]),
       roleHas(role, "payments.view") ? listDuplicatePayments(c.id) : Promise.resolve([]),
+      c.organizationId ? getCaseTraveler(c.id) : Promise.resolve(null),
     ]);
   const refundOpen = !!refund && refund.status !== "failed";
 
@@ -89,9 +94,24 @@ async function Detail({
         </p>
       )}
 
+      {/* Phones: the side column comes after everything else, so offer shortcuts. */}
+      <nav aria-label="On this case" className="-mt-2 flex gap-2 overflow-x-auto pb-1 md:hidden">
+        {[
+          ["#case-actions", "Actions"],
+          ["#case-answers", "Answers"],
+          ["#case-documents", "Documents"],
+          ["#case-messages", "Messages"],
+          ["#case-timeline", "Timeline"],
+        ].map(([href, label]) => (
+          <a key={href} href={href} className="btn-secondary shrink-0 !min-h-10 !px-3.5">
+            {label}
+          </a>
+        ))}
+      </nav>
+
       <section className="grid grid-cols-1 gap-6 md:grid-cols-3 md:gap-8">
         <div className="md:col-span-2 space-y-6 sm:space-y-8 min-w-0">
-          <div>
+          <div id="case-answers" className="scroll-mt-20">
             <h2 className="font-semibold mb-3">Answers</h2>
             {canAnswers ? (
               <AnswerList definition={c.definition} answers={c.answers} />
@@ -102,7 +122,7 @@ async function Detail({
             )}
           </div>
 
-          <div>
+          <div id="case-documents" className="scroll-mt-20">
             <h2 className="font-semibold mb-3">Documents</h2>
             {!canDocs ? (
               <p className="text-sm text-[var(--color-muted-fg)]">
@@ -111,7 +131,7 @@ async function Detail({
             ) : docs.length === 0 ? (
               <p className="text-sm text-[var(--color-muted-fg)]">No documents uploaded.</p>
             ) : (
-              <ul className="text-sm space-y-1.5">
+              <ul className="text-sm space-y-2.5 sm:space-y-1.5">
                 {docs.map((d) => (
                   <li key={d.id} className="break-words">
                     {/* Each click is logged in the audit log. */}
@@ -135,7 +155,7 @@ async function Detail({
             )}
           </div>
 
-          <div>
+          <div id="case-messages" className="scroll-mt-20">
             <h2 className="font-semibold mb-3">Messages</h2>
             {canReadMessages ? (
               <MessageThread messages={messages} viewer="staff" />
@@ -153,15 +173,13 @@ async function Detail({
                   maxLength={5000}
                   rows={3}
                   placeholder="Write to the traveler, or tick 'internal note'"
-                  className="w-full px-3 py-2 rounded-md border border-[var(--color-muted)] text-sm"
+                  className="app-input py-2.5"
                 />
                 <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
-                  <label className="text-xs flex items-center gap-2">
-                    <input type="checkbox" name="internal" /> Internal note (staff only)
+                  <label className="flex min-h-11 items-center gap-2 text-sm sm:min-h-0 sm:text-xs">
+                    <input type="checkbox" name="internal" className="size-4" /> Internal note (staff only)
                   </label>
-                  <button className="px-3 py-1.5 rounded-md border border-[var(--color-primary)] text-sm sm:self-auto">
-                    Send
-                  </button>
+                  <button className="btn-secondary w-full sm:w-auto">Send</button>
                 </div>
               </form>
             )}
@@ -169,10 +187,46 @@ async function Detail({
         </div>
 
         <aside className="space-y-6 min-w-0">
+          {orgTraveler && (
+            <div className="space-y-1.5 rounded-lg border border-[var(--app-line)] p-3 text-sm">
+              <p className="text-xs uppercase tracking-wider text-[var(--color-muted-fg)]">Business case</p>
+              <p>
+                {roleHas(role, "organizations.view") ? (
+                  <Link href={`/admin/organizations/${orgTraveler.organizationId}`} className="font-medium underline">
+                    {orgTraveler.organizationName}
+                  </Link>
+                ) : (
+                  <span className="font-medium">{orgTraveler.organizationName}</span>
+                )}
+                {orgTraveler.organizationSuspended && <span className="text-amber-800"> · paused</span>}
+              </p>
+              <p className="break-words">
+                For {orgTraveler.fullName} <span className="break-all text-[var(--color-muted-fg)]">({orgTraveler.email})</span>
+              </p>
+              <p className="text-[var(--color-muted-fg)]">
+                {consentCovers(orgTraveler, c.answers)
+                  ? `Traveler confirmed${orgTraveler.consentRespondedAt ? ` ${formatWhen(orgTraveler.consentRespondedAt)}` : ""}`
+                  : orgTraveler.consentStatus === "confirmed"
+                    ? "Confirmed earlier, but the answers have changed since"
+                    : orgTraveler.consentStatus === "pending"
+                      ? "Waiting for the traveler to confirm"
+                      : orgTraveler.consentStatus === "declined"
+                        ? "Traveler said something isn't right"
+                        : "Traveler not asked to confirm yet"}
+              </p>
+              <p className="text-xs text-[var(--color-muted-fg)]">Messages go to the organisation member who started the case.</p>
+            </div>
+          )}
+
           <div className="space-y-2 text-sm">
             <h2 className="font-semibold">Details</h2>
             <p className="break-words">
-              Payment: {paidOrder ? `paid (${paidOrder.reference})` : "not paid"}
+              Payment:{" "}
+              {paidOrder
+                ? paidOrder.status === "invoiced"
+                  ? "on the organisation's monthly invoice"
+                  : `paid (${paidOrder.reference})`
+                : "not paid"}
             </p>
             {refund && (
               <p className="break-words">
@@ -182,7 +236,27 @@ async function Detail({
                 {refund.status === "failed" && refund.lastError && ` (${refund.lastError})`}
               </p>
             )}
-            {canRefund && paidOrder && !refundOpen && (
+            {canRefund && paidOrder?.status === "invoiced" && (
+              <form action={removeFromInvoiceAction} className="space-y-2 pt-2">
+                <input type="hidden" name="caseId" value={c.id} />
+                <input type="hidden" name="orderId" value={paidOrder.id} />
+                <textarea
+                  name="reason"
+                  required
+                  minLength={3}
+                  maxLength={1000}
+                  rows={2}
+                  placeholder="Reason (internal)"
+                  aria-label="Reason for taking the case off the invoice"
+                  className="app-input py-2.5"
+                />
+                <button className="btn-secondary w-full !border-red-300 !text-red-700">Take off this month&apos;s invoice (no charge)</button>
+                <p className="text-xs text-[var(--color-muted-fg)]">
+                  Only while the invoice is open. Once issued, adjust it by hand.
+                </p>
+              </form>
+            )}
+            {canRefund && paidOrder?.status === "paid" && !refundOpen && (
               <form action={refundAction} className="space-y-2 pt-2">
                 <input type="hidden" name="caseId" value={c.id} />
                 <textarea
@@ -191,9 +265,9 @@ async function Detail({
                   maxLength={2000}
                   rows={2}
                   placeholder="Reason for refund (internal)"
-                  className="w-full px-3 py-2 rounded-md border border-[var(--color-muted)] text-sm"
+                  className="app-input py-2.5"
                 />
-                <button className="w-full px-3 py-2 rounded-md border border-red-300 text-red-700 text-sm font-medium">
+                <button className="btn-secondary w-full !border-red-300 !text-red-700">
                   Refund the full service fee
                 </button>
                 <p className="text-xs text-[var(--color-muted-fg)]">
@@ -224,7 +298,7 @@ async function Detail({
                         <form action={refundDuplicateAction}>
                           <input type="hidden" name="caseId" value={c.id} />
                           <input type="hidden" name="orderId" value={d.orderId} />
-                          <button className="w-full sm:w-auto rounded-md border border-red-300 px-2 py-1 text-red-700">
+                          <button className="btn-secondary w-full !min-h-10 !border-red-300 !text-red-700 sm:w-auto sm:!min-h-8 sm:!px-2 sm:text-xs">
                             Refund this duplicate payment
                           </button>
                         </form>
@@ -242,7 +316,7 @@ async function Detail({
                   name="assignee"
                   aria-label="Assign to"
                   defaultValue={c.assignedToUserId ?? ""}
-                  className="app-input !min-h-9 !py-1 text-xs w-full sm:flex-1 sm:min-w-0"
+                  className="app-input w-full sm:flex-1 sm:min-w-0 sm:!min-h-9 sm:!py-1 sm:text-xs"
                 >
                   <option value="">Unassigned</option>
                   {assignable.map((s) => (
@@ -252,7 +326,7 @@ async function Detail({
                     </option>
                   ))}
                 </select>
-                <button className="btn-secondary !min-h-9 !px-3 text-xs w-full sm:w-auto">
+                <button className="btn-secondary w-full sm:w-auto sm:!min-h-9 sm:!px-3 sm:text-xs">
                   Assign
                 </button>
               </form>
@@ -260,14 +334,14 @@ async function Detail({
               <form action={assignAction}>
                 <input type="hidden" name="caseId" value={c.id} />
                 {assignedToMe && <input type="hidden" name="unassign" value="1" />}
-                <button className="text-xs underline">
+                <button className="btn-secondary mt-1 w-full sm:mt-0 sm:w-auto sm:!min-h-0 sm:!border-0 sm:!bg-transparent sm:!p-0 sm:text-xs sm:underline">
                   {assignedToMe ? "Unassign me" : "Assign to me"}
                 </button>
               </form>
             )}
           </div>
 
-          <div className="space-y-3">
+          <div id="case-actions" className="scroll-mt-20 space-y-3">
             <h2 className="font-semibold">Actions</h2>
             {actions.length === 0 && (
               <p className="text-sm text-[var(--color-muted-fg)]">
@@ -292,7 +366,7 @@ async function Detail({
                           ? "What should the traveler fix? They will see this."
                           : "Reason (the traveler will see this)"
                       }
-                      className="w-full px-3 py-2 rounded-md border border-[var(--color-muted)] text-sm"
+                      className="app-input py-2.5"
                     />
                   )}
                   {a === "cancel" && paidOrder && (
@@ -301,13 +375,7 @@ async function Detail({
                       &quot;Refund the full service fee&quot; above if a refund is due.
                     </p>
                   )}
-                  <button
-                    className={`w-full px-3 py-2 rounded-md text-sm font-medium ${
-                      a === "cancel"
-                        ? "border border-red-300 text-red-700"
-                        : "bg-[var(--color-primary)] text-[var(--color-primary-fg)]"
-                    }`}
-                  >
+                  <button className={`w-full ${a === "cancel" ? "btn-secondary !border-red-300 !text-red-700" : "btn-primary"}`}>
                     {def.label}
                   </button>
                 </form>
@@ -315,12 +383,12 @@ async function Detail({
             })}
           </div>
 
-          <div>
+          <div id="case-timeline" className="scroll-mt-20">
             <h2 className="font-semibold mb-3">Timeline</h2>
             <CaseTimeline events={events} />
           </div>
 
-          <Link href="/admin/cases" className="block text-sm underline">
+          <Link href="/admin/cases" className="inline-flex min-h-11 items-center text-sm underline sm:min-h-0">
             Back to queue
           </Link>
         </aside>

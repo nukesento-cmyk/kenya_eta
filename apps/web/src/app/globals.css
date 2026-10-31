@@ -156,6 +156,12 @@
     font-size: 0.875rem;
     transition: border-color 150ms ease, box-shadow 150ms ease;
   }
+  /* 16px on phones: iOS Safari zooms into any field with smaller text. */
+  @media (max-width: 639px) {
+    .app-input {
+      font-size: 1rem;
+    }
+  }
   .app-input:focus {
     outline: none;
     border-color: var(--color-primary);

@@ -7,7 +7,7 @@ import {
   validateConditionReferences,
   type RequirementDefinition,
 } from "@etahelp/validation";
-import { kenyaEtaV1, kenyaEtaV2 } from "./requirements/kenya-eta";
+import { kenyaEtaV1, kenyaEtaV2, kenyaEtaV3 } from "./requirements/kenya-eta";
 
 // Every version ever published, oldest first. Published versions are never
 // edited: cases keep the version they started with, and new cases get the
@@ -15,6 +15,7 @@ import { kenyaEtaV1, kenyaEtaV2 } from "./requirements/kenya-eta";
 const VERSIONS: { version: number; definition: RequirementDefinition }[] = [
   { version: 1, definition: kenyaEtaV1 },
   { version: 2, definition: kenyaEtaV2 },
+  { version: 3, definition: kenyaEtaV3 },
 ];
 
 async function seed() {

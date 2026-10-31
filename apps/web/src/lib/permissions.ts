@@ -18,7 +18,10 @@ export type Permission =
   | "staff.manage" // add or remove staff, change roles, reset authenticators
   | "settings.manage" // site appearance (colours)
   | "audit.view" // the audit log: who did what, when
-  | "blog.preview"; // read draft blog posts on the site and see the blog's checks
+  | "blog.preview" // read draft blog posts, see the blog's checks, work on assigned posts
+  | "blog.manage" // add posts, assign them to writers, publish and unpublish
+  | "organizations.view" // eTAhelp Business: see organisations, their members and cases
+  | "organizations.manage"; // pause or restore an organisation's account
 
 // One place that decides what each staff role can do. Pages and actions ask
 // for a permission, never for a role. Each role gets only what its job needs:
@@ -39,6 +42,9 @@ const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     "settings.manage",
     "audit.view",
     "blog.preview",
+    "blog.manage",
+    "organizations.view",
+    "organizations.manage",
   ],
   reviewer: [
     "cases.view",
@@ -49,10 +55,11 @@ const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     "messages.write",
   ],
   // Talks to travelers about their case; can't open their documents.
-  support: ["cases.view", "cases.answers", "messages.view", "messages.write"],
+  support: ["cases.view", "cases.answers", "messages.view", "messages.write", "organizations.view"],
   // Payments and refunds. Reads messages (refund requests arrive there) but
   // not answers or documents.
-  finance: ["cases.view", "messages.view", "payments.view", "payments.refund"],
+  // Sees organisations too, to follow up invoices and record bank transfers.
+  finance: ["cases.view", "messages.view", "payments.view", "payments.refund", "organizations.view"],
   // Writes blog posts. Posts are files in the repository, published by an
   // admin merging the writer's pull request; in the app a writer can only
   // preview drafts. No access to cases, travelers or payments.
@@ -76,7 +83,10 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   "staff.manage": "Add and remove staff, change roles, reset authenticators",
   "settings.manage": "Change the site's colours (Appearance)",
   "audit.view": "See the audit log of staff and account actions",
-  "blog.preview": "Preview draft blog posts and see the blog's checks",
+  "blog.preview": "Preview draft blog posts, see the blog's checks and work on posts assigned to them",
+  "blog.manage": "Add blog posts, assign them to writers, and publish or unpublish them",
+  "organizations.view": "See business customers (organisations), their members and cases",
+  "organizations.manage": "Pause or restore an organisation's account",
 };
 
 export const ROLE_LABELS: Record<StaffRole, string> = {

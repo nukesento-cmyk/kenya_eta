@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { PageHeader } from "@/components/page-header";
 import { CaseTable } from "@/components/case-table";
 import { listCasesForUser } from "@/features/cases/service";
+import { PageLoader } from "@/components/approval-loader";
 
 async function DashboardContent() {
   await connection();
@@ -30,7 +31,7 @@ export default function DashboardPage() {
       />
       <section>
         <h2 className="text-lg font-semibold mb-3">Recent cases</h2>
-        <Suspense fallback={<p className="text-sm text-[var(--color-muted-fg)]">Loading cases…</p>}>
+        <Suspense fallback={<PageLoader label="Loading your cases…" />}>
           <DashboardContent />
         </Suspense>
       </section>

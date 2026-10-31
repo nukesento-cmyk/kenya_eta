@@ -152,21 +152,21 @@ export default async function LandingPage() {
             <div className="flex flex-wrap items-center gap-2">
               <LaneTag>For businesses</LaneTag>
               <span className="rounded-full bg-[var(--app-green-tint)] px-3 py-1 text-xs font-medium text-[var(--app-green-ink)]">
-                Early access
+                Now open
               </span>
             </div>
             <h2 className="mt-5 font-serif text-3xl font-semibold tracking-tight sm:text-4xl">
               For agencies, schools, recruiters, and teams.
             </h2>
             <p className="mt-4 text-sm leading-6 text-[var(--color-muted-fg)]">
-              Business accounts are opening to a first group of partners. This is what we&apos;re building with them; the
-              screens are previews.
+              Open a business account and prepare every traveler&apos;s application from one place. The screens below are
+              illustrations.
             </p>
             <div className="mt-10 space-y-14">
               <Scene
                 from="right"
                 title="Every traveler in one dashboard."
-                caption="Create cases for employees, students or clients. Assign them to your staff. Track every status without spreadsheets."
+                caption="Create cases for employees, students or clients, one at a time or from a spreadsheet. See every status at a glance."
                 photo={photo("business-dashboard")}
                 alt="The business dashboard listing travelers and their case statuses"
               >
@@ -175,7 +175,7 @@ export default async function LandingPage() {
               <Scene
                 from="right"
                 title="Team roles, not shared passwords."
-                caption="Invite your staff, give each person the right access, and see who did what, when."
+                caption="Invite your staff as owners or members. Everyone works on the same cases, and you can see who started each one."
                 photo={photo("business-team")}
                 alt="The team page showing an owner and two members with different access"
               >
@@ -183,17 +183,20 @@ export default async function LandingPage() {
               </Scene>
               <Scene
                 from="right"
-                title="Volume pricing that respects your workflow."
-                caption="One monthly invoice instead of a payment per traveler, at rates agreed for your volume."
+                title="Each traveler confirms their own details."
+                caption="Before you pay, each traveler gets an email to check their details and confirm. Cases are paid for one at a time; for larger volumes, talk to us."
                 photo={photo("business-billing")}
-                alt="A monthly summary of cases and one invoice"
+                alt="A summary of cases: how many travelers have confirmed and how many are waiting"
               >
                 <VolumeMock />
               </Scene>
             </div>
-            <div className="mt-12">
+            <div className="mt-12 flex flex-col gap-3 sm:flex-row">
+              <Link href="/org" className="btn-primary px-6">
+                Create a business account <ArrowRight aria-hidden="true" className="size-4" />
+              </Link>
               <Link href="/business-demo" className="btn-secondary px-6">
-                Request a business demo <ArrowRight aria-hidden="true" className="size-4" />
+                Talk to us first
               </Link>
             </div>
           </div>
@@ -216,7 +219,7 @@ export default async function LandingPage() {
             <ServiceCards config={config} ctas="start" animate />
           </div>
           <p className="mt-6 text-sm text-[var(--color-muted-fg)]">
-            Government eTA fees (currently USD 30) are separate and paid directly on the official Kenya portal. Not a
+            The government eTA fee is separate: it's set by the Government of Kenya, shown on the official portal and paid there. Not a
             government website.
           </p>
           <div className="mt-10 flex flex-col items-start justify-between gap-4 rounded-2xl border border-[var(--app-line)] bg-[color-mix(in_srgb,var(--color-primary)_3%,var(--color-bg))] p-6 sm:flex-row sm:items-center">

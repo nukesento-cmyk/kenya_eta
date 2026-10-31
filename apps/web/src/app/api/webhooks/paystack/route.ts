@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { caseEvents, cases, orders, payments } from "@etahelp/db";
 import { queueCaseNotification } from "@/features/notifications/case-notifications";
 import { applyRefundEvent } from "@/features/refunds/service";
+import { settleInvoiceInTx } from "@/features/org/billing";
 import { toRefundStatus } from "@etahelp/payments";
 
 type PaystackEvent = {
@@ -153,7 +154,8 @@ export async function POST(request: Request) {
       const [otherPaid] = await tx
         .select({ id: orders.id })
         .from(orders)
-        .where(and(eq(orders.caseId, order.caseId), eq(orders.status, "paid"), ne(orders.id, order.id)))
+        // "invoiced": already charged to an organisation's invoice.
+        .where(and(eq(orders.caseId, order.caseId), inArray(orders.status, ["paid", "invoiced"]), ne(orders.id, order.id)))
         .limit(1);
       if (otherPaid) {
         await tx.insert(caseEvents).values({
@@ -174,6 +176,11 @@ export async function POST(request: Request) {
       .where(and(eq(orders.id, order.id), inArray(orders.status, ["pending", "cancelled"])))
       .returning({ id: orders.id });
     if (paid.length === 0) return "already_paid" as const;
+    // eTAhelp Business: a payment for a monthly invoice, not a case.
+    if (!order.caseId && order.settlesInvoiceId) {
+      await settleInvoiceInTx(tx, order.settlesInvoiceId);
+      return "invoice_paid" as const;
+    }
     if (order.caseId) {
       // Any other open checkout for this case is now void.
       await tx

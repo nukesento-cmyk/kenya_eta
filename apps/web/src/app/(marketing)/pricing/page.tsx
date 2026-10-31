@@ -56,17 +56,23 @@ export default function PricingPage() {
         id="business"
         eyebrow="Business & bulk applications"
         title="For companies, travel agents and tour operators"
-        intro="Sending staff, clients or groups to Kenya? We can set up an arrangement that fits how you work."
+        intro="Sending staff, clients or groups to Kenya? Open a business account and manage every traveler's case in one place."
       >
         <div className="app-card flex flex-col items-start justify-between gap-6 p-8 md:flex-row md:items-center">
           <ul className="space-y-2 text-sm leading-6 text-[var(--color-muted-fg)]">
-            <li>Pricing for regular or larger volumes</li>
-            <li>One point of contact for your team</li>
-            <li>The same careful check on every traveler&apos;s application</li>
+            <li>Your team on one account, with owner and member roles</li>
+            <li>Start cases one at a time, or import a list of travelers</li>
+            <li>Each traveler checks and confirms their own details before you pay</li>
+            <li>Standard price per case; for larger volumes, talk to us</li>
           </ul>
-          <Link href="/contact" className="btn-primary shrink-0 px-6">
-            Contact our team
-          </Link>
+          <div className="flex shrink-0 flex-col gap-3 sm:flex-row md:flex-col">
+            <Link href="/org" className="btn-primary px-6">
+              Create a business account
+            </Link>
+            <Link href="/business-demo" className="btn-secondary px-6">
+              Talk to us first
+            </Link>
+          </div>
         </div>
       </ContentSection>
 

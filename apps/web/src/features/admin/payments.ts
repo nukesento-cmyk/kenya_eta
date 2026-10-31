@@ -6,8 +6,9 @@ import { db } from "@/lib/db";
 export const PAYMENT_FILTERS = {
   paid: { label: "Paid", statuses: ["paid"] },
   refunded: { label: "Refunded", statuses: ["refunded"] },
+  invoiced: { label: "On invoice", statuses: ["invoiced"] },
   pending: { label: "Not completed", statuses: ["pending", "failed", "cancelled"] },
-  all: { label: "All", statuses: ["pending", "paid", "failed", "refunded", "cancelled"] },
+  all: { label: "All", statuses: ["pending", "paid", "invoiced", "failed", "refunded", "cancelled"] },
 } as const;
 
 export type PaymentFilter = keyof typeof PAYMENT_FILTERS;

@@ -442,3 +442,21 @@ export const kenyaEtaV2: RequirementDefinition = {
     },
   ],
 };
+
+/**
+ * Version 3: the same questions as version 2. The government-fee declaration
+ * no longer states an amount, which the Government can change; the portal
+ * shows the current fee.
+ */
+export const kenyaEtaV3: RequirementDefinition = {
+  ...kenyaEtaV2,
+  questions: kenyaEtaV2.questions.map((q) =>
+    q.id === "declaration_government_fee"
+      ? {
+          ...q,
+          label:
+            "I understand the government eTA fee is set by the Government of Kenya and paid separately, by card, on the official portal — not to eTAhelp",
+        }
+      : q,
+  ),
+};

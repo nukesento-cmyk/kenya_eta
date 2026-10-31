@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test, expect } from "@playwright/test";
-import { signUpStaff } from "./helpers";
+import { signUpStaff, withDb } from "./helpers";
 
 /** A draft post from content/blog, if any (they move to published over time). */
 function aDraft() {
@@ -74,5 +74,81 @@ test.describe("blog and search", () => {
     const target = await firstSection.getAttribute("href");
     await firstSection.click();
     await expect(page).toHaveURL(new RegExp(`${target}$`));
+  });
+
+  test("an admin adds a post and assigns it; the writer gets it with a starting file", async ({ browser }) => {
+    const writer = await (await browser.newContext()).newPage();
+    const writerEmail = await signUpStaff(writer, "writer");
+    const admin = await (await browser.newContext()).newPage();
+    await signUpStaff(admin, "admin");
+    const title = `What to check before you fly ${Date.now()}`;
+    try {
+      await admin.goto("/admin/blog");
+      await admin.getByLabel("Title").fill(title);
+      await admin.getByLabel("Section").selectOption("traveler:logistics");
+      await admin.getByLabel("The question it answers").fill("What should I check before I fly to Kenya?");
+      await admin.getByLabel("Writer").selectOption({ label: `E2E writer (${writerEmail}) · Writer` });
+      await admin.getByLabel("Brief (optional)").fill("Short checklist; link the passport and documents guides.");
+      await admin.getByRole("button", { name: "Add and assign" }).click();
+      await expect(admin.getByRole("main").getByRole("status")).toContainText(`Assigned "${title}"`, { timeout: 30_000 });
+
+      // The writer is emailed, and sees it as theirs.
+      await expect
+        .poll(() =>
+          withDb(async (sql) => (await sql`select 1 from email_outbox where kind = 'blog_assigned' and to_address = ${writerEmail}`).length),
+        )
+        .toBe(1);
+      await writer.goto("/admin/blog");
+      await expect(writer.getByRole("heading", { name: "Your assignments (1)" })).toBeVisible();
+      await expect(writer.getByText(title)).toBeVisible();
+      // Writers can't add or assign posts.
+      await expect(writer.getByRole("button", { name: "Add and assign" })).toHaveCount(0);
+
+      // The starting file has every field, as a draft.
+      const download = writer.waitForEvent("download");
+      await writer.getByRole("link", { name: "Starting file" }).click();
+      const file = await download;
+      expect(file.suggestedFilename()).toMatch(/^what-to-check-before-you-fly-\d+\.mdx$/);
+      const chunks: Buffer[] = [];
+      for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
+      const content = Buffer.concat(chunks).toString("utf8");
+      expect(content).toContain(`title: "${title}"`);
+      expect(content).toContain("category: logistics");
+      expect(content).toContain("draft: true");
+      expect(content).toContain("<CommonMistake />");
+    } finally {
+      await withDb((sql) => sql`delete from blog_assignments where title = ${title}`);
+      await writer.context().close();
+      await admin.context().close();
+    }
+  });
+
+  test("an admin sees what's ready to publish; a writer can't publish", async ({ browser }) => {
+    // Doesn't press Publish: on a dev machine that would edit the real post files.
+    const draft = aDraft();
+    test.skip(!draft, "every post is published");
+    const admin = await (await browser.newContext()).newPage();
+    await signUpStaff(admin, "admin");
+    const writer = await (await browser.newContext()).newPage();
+    await signUpStaff(writer, "writer");
+    try {
+      await admin.goto("/admin/blog");
+      const posts = admin.locator("#posts");
+      await expect(posts.getByRole("checkbox", { name: /^Publish / }).first()).toBeVisible();
+      await expect(posts.getByRole("button", { name: "Publish ticked posts" })).toBeVisible();
+
+      // Publishing needs the "I've checked the sources" box.
+      await posts.getByRole("checkbox", { name: /^Publish / }).first().check();
+      await posts.getByRole("button", { name: "Publish ticked posts" }).click();
+      await expect(admin).toHaveURL(/\/admin\/blog(\?|$)/);
+      await expect(admin.getByRole("main").getByRole("status")).toHaveCount(0);
+
+      await writer.goto("/admin/blog");
+      await expect(writer.getByRole("button", { name: "Publish ticked posts" })).toHaveCount(0);
+      await expect(writer.getByRole("checkbox", { name: /^Publish / })).toHaveCount(0);
+    } finally {
+      await admin.context().close();
+      await writer.context().close();
+    }
   });
 });

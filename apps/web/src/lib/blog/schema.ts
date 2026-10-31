@@ -14,10 +14,12 @@ export const STREAM_LABELS: Record<Stream, string> = {
 /** The index is organised by these, in this order. */
 export const CATEGORIES: Record<Stream, Record<string, string>> = {
   traveler: {
+    "getting-started": "Getting started",
+    applying: "Applying",
     documents: "Documents and photos",
-    applying: "Filling in your application",
-    fees: "Fees and payments",
-    "before-you-travel": "Before you travel",
+    "purpose-of-travel": "Purpose of travel",
+    troubleshooting: "Troubleshooting",
+    logistics: "Travel and arrival",
   },
   business: {
     "group-travel": "Group and event travel",
@@ -32,6 +34,14 @@ export const PRODUCT_PATHS = ["/how-it-works", "/pricing", "/cases/new", "/busin
 /** Posts must read well under every brand, so they never name one. */
 export const BRAND_NAMES = ["eTAhelp", "KenyaETA", "Kenya ETA Help"];
 
+/**
+ * Promises we never make. The government decides every application, and we
+ * help people prepare; we don't apply on anyone's behalf.
+ */
+export const BANNED_PHRASES = ["guaranteed approval", "guarantee approval", "best service", "apply for you"];
+
+export const LIMITS = { titleChars: 60, answerWords: 60, mistakeWords: 40 } as const;
+
 export type Frontmatter = {
   title: string;
   description: string;
@@ -41,6 +51,8 @@ export type Frontmatter = {
   answer: { question: string; text: string };
   tldr: string[];
   mistake: { title: string; body: string };
+  /** Where the facts come from: official sources first. */
+  sources: { title: string; url: string }[];
   published: string;
   updated?: string;
   draft?: boolean;
@@ -107,8 +119,29 @@ export function extractLinks(body: string): string[] {
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
 
-/** Checks one post's frontmatter and body on their own. */
-export function checkPost(p: RawPost): string[] {
+const STOPWORDS = new Set(
+  "what when where which while with your have does need will that this from they them there their about would could should into just only also than then kenya kenyan more most much many each every after before over under".split(" "),
+);
+
+/** The first sentence must use at least one of the question's key words. */
+export function firstSentenceAnswers(question: string, answer: string) {
+  const first = (answer.split(/(?<=[.!?])\s+/)[0] ?? "").toLowerCase();
+  const keys = question
+    .toLowerCase()
+    .replace(/[^a-z0-9 ]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= 4 && !STOPWORDS.has(w));
+  return keys.length === 0 || keys.some((k) => first.includes(k.replace(/s$/, "")));
+}
+
+/**
+ * Checks one post's frontmatter and body on their own.
+ *
+ * `today` (YYYY-MM-DD) turns on the "dates can't be in the future" rule. It's
+ * passed in rather than read from the clock so pages can validate while being
+ * prerendered (Next.js blocks `new Date()` there). The build and tests pass it.
+ */
+export function checkPost(p: RawPost, today: string | null = null): string[] {
   const e: string[] = [];
   const d = p.data;
   const where = `${p.stream}/${p.slug}`;
@@ -117,7 +150,7 @@ export function checkPost(p: RawPost): string[] {
   if (!SLUG.test(p.slug)) add("file name must be lowercase-words-with-dashes.mdx");
 
   const title = str(d.title);
-  if (title.length < 10 || title.length > 90) add("title is required (10–90 characters)");
+  if (title.length < 10 || title.length > LIMITS.titleChars) add(`title is required (10–${LIMITS.titleChars} characters; it's also the page title in search results)`);
   const description = str(d.description);
   if (description.length < 50 || description.length > 160) add("description is required (50–160 characters, used by search engines)");
 
@@ -135,7 +168,12 @@ export function checkPost(p: RawPost): string[] {
   if (!str(answer.question)) add("answer.question is required (the question this post answers)");
   const answerText = str(answer.text);
   if (!answerText) add("answer.text is required (the answer box)");
-  else if (words(answerText) > 80) add(`answer.text should be a direct answer of at most 80 words (now ${words(answerText)})`);
+  else {
+    if (words(answerText) > LIMITS.answerWords) add(`answer.text must be at most ${LIMITS.answerWords} words (now ${words(answerText)})`);
+    if (str(answer.question) && !firstSentenceAnswers(str(answer.question), answerText)) {
+      add("answer.text must answer the question in its first sentence (use the question's key words there)");
+    }
+  }
 
   const tldr = Array.isArray(d.tldr) ? d.tldr : [];
   if (tldr.length < 2 || tldr.length > 5 || !tldr.every((t) => typeof t === "string" && t.trim())) {
@@ -144,11 +182,20 @@ export function checkPost(p: RawPost): string[] {
 
   const mistake = (d.mistake ?? {}) as Record<string, unknown>;
   if (!str(mistake.title) || !str(mistake.body)) add("mistake.title and mistake.body are required (the common-mistake callout)");
+  else if (words(str(mistake.body)) > LIMITS.mistakeWords) add(`mistake.body must be at most ${LIMITS.mistakeWords} words (now ${words(str(mistake.body))})`);
+
+  const sources = Array.isArray(d.sources) ? (d.sources as Record<string, unknown>[]) : [];
+  if (sources.length < 1 || !sources.every((s) => str(s?.title) && /^https:\/\//.test(str(s?.url)))) {
+    add("sources: list at least one source (title and https url), official ones first");
+  }
   const callouts = (prose(p.body).match(/<CommonMistake\s*\/>/g) ?? []).length;
   if (callouts !== 1) add(`place <CommonMistake /> exactly once in the body, where it's most useful (found ${callouts})`);
 
   if (!DATE.test(str(d.published))) add("published date is required (YYYY-MM-DD)");
   if (d.updated !== undefined && !DATE.test(str(d.updated))) add("updated must be YYYY-MM-DD");
+  for (const k of ["published", "updated"] as const) {
+    if (today && DATE.test(str(d[k])) && str(d[k]) > today) add(`${k} can't be in the future`);
+  }
   if (d.draft !== undefined && typeof d.draft !== "boolean") add("draft must be true or false");
 
   if (d.next !== undefined) {
@@ -158,6 +205,12 @@ export function checkPost(p: RawPost): string[] {
 
   if (/^#\s/m.test(prose(p.body))) add("don't use a # heading in the body; the title is the page's only top heading");
   if (extractHeadings(p.body).filter((h) => h.depth === 2).length < 2) add("use at least two ## sections (they make the table of contents)");
+
+  const everything = [title, description, answerText, str(mistake.title), str(mistake.body), p.body, JSON.stringify(d.next ?? "")]
+    .join(" ")
+    .toLowerCase();
+  const banned = BANNED_PHRASES.filter((b) => everything.includes(b));
+  if (banned.length) add(`don't promise "${banned.join('", "')}": the Government decides, and travelers apply themselves`);
 
   const mentions = BRAND_NAMES.filter((b) => (title + description + p.body).toLowerCase().includes(b.toLowerCase()));
   if (mentions.length) add(`don't name a brand (${mentions.join(", ")}); write "we" so the post works on every brand`);
@@ -210,8 +263,8 @@ export function checkCollection(posts: RawPost[]): string[] {
   return e;
 }
 
-export function validatePosts(posts: RawPost[]): string[] {
-  return [...posts.flatMap(checkPost), ...checkCollection(posts)];
+export function validatePosts(posts: RawPost[], today: string | null = null): string[] {
+  return [...posts.flatMap((p) => checkPost(p, today)), ...checkCollection(posts)];
 }
 
 export function toPost(p: RawPost): Post {

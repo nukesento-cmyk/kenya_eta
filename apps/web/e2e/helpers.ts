@@ -281,7 +281,12 @@ export async function withDb<T>(fn: (sql: ReturnType<typeof testDb>) => Promise<
  * Fills in the whole questionnaire for a tourist staying in a hotel, from
  * the case workspace, and continues to payment.
  */
-export async function completeQuestionnaire(page: Page, email: string) {
+export async function completeQuestionnaire(
+  page: Page,
+  email: string,
+  /** false for a business case: it can't be paid until the traveler confirms. */
+  opts: { expectPay?: boolean } = {},
+) {
   const t = page;
   const pdf = (name: string) => ({ name, mimeType: "application/pdf", buffer: FAKE_PASSPORT_PDF });
   const next = () => t.getByRole("button", { name: "Save and continue" }).click();
@@ -333,5 +338,9 @@ export async function completeQuestionnaire(page: Page, email: string) {
   await t.getByLabel("The information I've given is true and complete").check();
   await t.getByRole("button", { name: "Continue to payment" }).click();
   // Saving runs every check on the server; a busy local stack can take a while.
+  if (opts.expectPay === false) {
+    await expect(t.getByRole("button", { name: "Ask them to confirm" })).toBeVisible({ timeout: 45_000 });
+    return;
+  }
   await expect(t.getByRole("link", { name: /^Pay / })).toBeVisible({ timeout: 45_000 });
 }

@@ -4,10 +4,10 @@ import {
   validateAnswers,
   validateConditionReferences,
 } from "@etahelp/validation";
-import { kenyaEtaV1, kenyaEtaV2 } from "../requirements/kenya-eta";
+import { kenyaEtaV1, kenyaEtaV2, kenyaEtaV3 } from "../requirements/kenya-eta";
 
 describe("Kenya eTA questionnaire", () => {
-  for (const [name, def] of [["v1", kenyaEtaV1], ["v2", kenyaEtaV2]] as const) {
+  for (const [name, def] of [["v1", kenyaEtaV1], ["v2", kenyaEtaV2], ["v3", kenyaEtaV3]] as const) {
     it(`${name} is a valid definition`, () => {
       const parsed = requirementDefinitionSchema.safeParse(def);
       expect(parsed.error?.issues ?? []).toEqual([]);
@@ -63,5 +63,12 @@ describe("Kenya eTA questionnaire", () => {
       { today: "2026-10-29" },
     );
     expect(family.issues.map((i) => i.field).sort()).toEqual(["host_id", "invitation_letter"]);
+  });
+
+  it("v3 is v2 without a fee amount in the government-fee declaration", () => {
+    expect(kenyaEtaV3.questions.map((q) => q.id)).toEqual(kenyaEtaV2.questions.map((q) => q.id));
+    const fee = kenyaEtaV3.questions.find((q) => q.id === "declaration_government_fee");
+    expect(fee?.label).toMatch(/set by the Government of Kenya/);
+    expect(JSON.stringify(kenyaEtaV3)).not.toMatch(/USD 3\d/);
   });
 });

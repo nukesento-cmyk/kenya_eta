@@ -45,7 +45,8 @@ test.describe.serial("staff roles", () => {
       await expect(page).toHaveURL(/\/admin\/no-access/);
     }
     await expect(page.getByRole("heading", { name: "You don't have access to that page" })).toBeVisible();
-    await expect(page.getByText("Finance", { exact: true }).first()).toBeVisible();
+    // The page names their role (the header badge is only shown on phones).
+    await expect(page.getByRole("main").getByText("Finance", { exact: true })).toBeVisible();
 
     // On a phone the staff menu is a drawer behind a menu button.
     await page.setViewportSize({ width: 390, height: 844 });
@@ -163,7 +164,9 @@ test.describe.serial("staff roles", () => {
 
       // The public pages use it straight away.
       await page.goto("/contact");
-      await expect(page.getByRole("link", { name: desk })).toBeVisible();
+      // On the page and in the footer.
+      await expect(page.getByRole("main").getByRole("link", { name: desk })).toBeVisible();
+      await expect(page.getByRole("contentinfo").getByRole("link", { name: desk })).toBeVisible();
 
       // Clearing the field returns to the .env default.
       await page.goto("/admin/emails");

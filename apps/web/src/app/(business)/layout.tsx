@@ -1,23 +1,38 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { PageSkeleton } from "@/components/page-skeleton";
 import { requireUser } from "@/lib/auth";
-import { DashboardSidebar } from "@/components/dashboard-sidebar";
+import { getStaffRole } from "@/lib/permissions";
+import { getActiveBrand } from "@/lib/brand-resolver";
+import { AppShell } from "@/components/app-shell";
 
-const NAV = [
-  { href: "/org", label: "Overview" },
-  { href: "/org/cases", label: "Cases" },
-  { href: "/org/team", label: "Team" },
-  { href: "/org/billing", label: "Billing" },
-];
+// eTAhelp Business lives in the same account area as a traveler's own cases.
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
-export default async function BusinessLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+async function BusinessShell({ children }: { children: React.ReactNode }) {
+  await connection();
   const user = await requireUser();
+  const staffRole = await getStaffRole(user.id);
+  const { config } = getActiveBrand();
   return (
-    <div className="flex min-h-screen">
-      <DashboardSidebar email={user.email ?? ""} />
-      <main className="flex-1 p-8 max-w-6xl">{children}</main>
-    </div>
+    <AppShell
+      sidebar={{
+        email: user.email ?? "",
+        isStaff: !!staffRole,
+        brandName: config.displayName,
+        logoUrl: config.logoUrl,
+      }}
+    >
+      {children}
+    </AppShell>
+  );
+}
+
+export default function BusinessLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <Suspense fallback={<PageSkeleton padded />}>
+      <BusinessShell>{children}</BusinessShell>
+    </Suspense>
   );
 }

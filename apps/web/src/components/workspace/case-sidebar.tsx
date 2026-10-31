@@ -16,10 +16,12 @@ interface Props {
   onSelect: (id: string) => void;
   /** Hide the per-section marks when answers can't change any more. */
   locked: boolean;
+  /** Where "back" goes; an organisation's case goes back to its case list. */
+  back?: { href: string; label: string };
 }
 
 /** The case's own navigation: overview, each section (nested), review. */
-export function CaseSidebar({ caseTitle, subtitle, statusBadge, workflow, current, onSelect, locked }: Props) {
+export function CaseSidebar({ caseTitle, subtitle, statusBadge, workflow, current, onSelect, locked, back }: Props) {
   const pct = workflow.totalSteps
     ? Math.round((workflow.completedSteps / workflow.totalSteps) * 100)
     : 0;
@@ -27,10 +29,10 @@ export function CaseSidebar({ caseTitle, subtitle, statusBadge, workflow, curren
   return (
     <div className="flex h-full flex-col gap-6">
       <Link
-        href="/cases"
+        href={back?.href ?? "/cases"}
         className="inline-flex items-center gap-1.5 text-sm text-[var(--color-muted-fg)] transition-colors hover:text-[var(--color-fg)]"
       >
-        <ArrowLeft aria-hidden="true" className="size-4" /> Back to My Cases
+        <ArrowLeft aria-hidden="true" className="size-4" /> {back?.label ?? "Back to My Cases"}
       </Link>
 
       <div className="space-y-2">

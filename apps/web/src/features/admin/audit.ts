@@ -12,6 +12,8 @@ export const AUDIT_CATEGORIES = {
   staff: { label: "Staff", prefixes: ["staff."] },
   data: { label: "Personal data", prefixes: ["account.", "retention."] },
   settings: { label: "Settings", prefixes: ["settings."] },
+  blog: { label: "Blog", prefixes: ["blog."] },
+  organizations: { label: "Organisations", prefixes: ["org."] },
 } as const;
 
 export type AuditCategory = keyof typeof AUDIT_CATEGORIES;
@@ -33,6 +35,26 @@ const LABELS: Record<string, string> = {
   "settings.theme_reset": "Reset the site colours",
   "case.assigned": "Assigned a case",
   "case.unassigned": "Unassigned a case",
+  "blog.assigned": "Assigned a blog post",
+  "blog.unassigned": "Removed a blog assignment",
+  "blog.pull_request_opened": "Started a blog post in GitHub",
+  "blog.published": "Published a blog post",
+  "blog.unpublished": "Unpublished a blog post",
+  "org.created": "Created an organisation",
+  "org.member_invited": "Invited someone to an organisation",
+  "org.invite_revoked": "Withdrew an organisation invitation",
+  "org.member_joined": "Joined an organisation",
+  "org.member_left": "Left an organisation",
+  "org.member_removed": "Removed someone from an organisation",
+  "org.role_changed": "Changed an organisation role",
+  "org.cases_imported": "Imported travelers",
+  "org.suspended": "Paused an organisation",
+  "org.restored": "Restored an organisation",
+  "org.billing_changed": "Changed an organisation's invoicing",
+  "org.invoice_paid": "Invoice paid",
+  "org.invoice_line_removed": "Took a case off an invoice",
+  "org.exported": "Exported an organisation's cases",
+  "settings.volume_tiers_changed": "Changed volume pricing",
 };
 
 /** Plain-language description of an audit action. */

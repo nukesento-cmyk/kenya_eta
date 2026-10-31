@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Briefcase, FilePlus, FolderOpen, LayoutDashboard, MessageSquare, Settings } from "lucide-react";
+import { Briefcase, Building, FilePlus, FolderOpen, LayoutDashboard, MessageSquare, Settings } from "lucide-react";
 import { SIDE_NAV_ICON, SideNavBrand, SideNavFooter, sideNavItemClass } from "./side-nav";
 
 const SERVICES = [
@@ -16,6 +16,7 @@ const NAV = [
   { href: "/cases/new", label: "Create Case", icon: FilePlus, children: true },
   { href: "/cases", label: "My Cases", icon: FolderOpen },
   { href: "/messages", label: "Support & Messages", icon: MessageSquare },
+  { href: "/org", label: "Business", icon: Building },
   { href: "/account", label: "Settings", icon: Settings },
 ];
 
@@ -36,7 +37,11 @@ export function AppSidebar({
   const pathname = usePathname();
   const params = useSearchParams();
   const isActive = (href: string) =>
-    href === "/cases" ? pathname === "/cases" || /^\/cases\/[0-9a-f-]{36}/.test(pathname) : pathname === href;
+    href === "/cases"
+      ? pathname === "/cases" || /^\/cases\/[0-9a-f-]{36}/.test(pathname)
+      : href === "/org"
+        ? pathname === "/org" || pathname.startsWith("/org/")
+        : pathname === href;
 
   return (
     <div className="flex h-full flex-col">

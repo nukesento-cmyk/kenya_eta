@@ -102,11 +102,11 @@ export function ReviewMock() {
 
 export function CaseListMock() {
   const rows: [string, string, React.ReactNode, string][] = [
-    ["Wanjiru Kamau", "Sales team", <StatusLoop key="a" />, "MK"],
-    ["David Otieno", "Sales team", <span key="b" className="rounded-full bg-[var(--app-green-tint)] px-2 py-0.5 text-[0.65rem] font-medium text-[var(--app-green-ink)]">ready for portal</span>, "JO"],
-    ["Amina Hassan", "Conference", <span key="c" className="rounded-full bg-[var(--app-navy-tint)] px-2 py-0.5 text-[0.65rem] font-medium text-[var(--color-primary)]">in progress</span>, "AW"],
-    ["Li Wei", "Conference", <span key="d" className="rounded-full bg-[var(--app-navy-tint)] px-2 py-0.5 text-[0.65rem] font-medium text-[var(--color-primary)]">draft</span>, "MK"],
-    ["Sofia Rossi", "Clients", <span key="e" className="rounded-full bg-[var(--app-green-tint)] px-2 py-0.5 text-[0.65rem] font-medium text-[var(--app-green-ink)]">completed</span>, "JO"],
+    ["Wanjiru Kamau", "Guided", <StatusLoop key="a" />, "MK"],
+    ["David Otieno", "Assisted", <span key="b" className="rounded-full bg-[var(--app-green-tint)] px-2 py-0.5 text-[0.65rem] font-medium text-[var(--app-green-ink)]">ready for portal</span>, "JO"],
+    ["Amina Hassan", "Guided", <span key="c" className="rounded-full bg-[var(--app-navy-tint)] px-2 py-0.5 text-[0.65rem] font-medium text-[var(--color-primary)]">in progress</span>, "AW"],
+    ["Li Wei", "Guided", <span key="d" className="rounded-full bg-[var(--app-navy-tint)] px-2 py-0.5 text-[0.65rem] font-medium text-[var(--color-primary)]">draft</span>, "MK"],
+    ["Sofia Rossi", "Complex case", <span key="e" className="rounded-full bg-[var(--app-green-tint)] px-2 py-0.5 text-[0.65rem] font-medium text-[var(--app-green-ink)]">completed</span>, "JO"],
   ];
   return (
     <Chrome label="Business dashboard · Travelers">
@@ -134,9 +134,9 @@ export function CaseListMock() {
 
 export function TeamMock() {
   const people: [string, string, string][] = [
-    ["Mary K.", "Owner", "Everything, including billing"],
-    ["John O.", "Coordinator", "Creates and tracks cases"],
-    ["Aisha W.", "Viewer", "Sees status only"],
+    ["Mary K.", "Owner", "Cases, plus inviting the team"],
+    ["John O.", "Member", "Starts, tracks and pays for cases"],
+    ["Aisha W.", "Member", "Starts, tracks and pays for cases"],
   ];
   return (
     <Chrome label="Business dashboard · Team">
@@ -166,13 +166,13 @@ export function TeamMock() {
 
 export function VolumeMock() {
   return (
-    <Chrome label="Business dashboard · Billing">
+    <Chrome label="Business dashboard · Overview">
       <p className="text-xs text-[var(--color-muted-fg)]">This month</p>
       <div className="mt-2 grid grid-cols-3 gap-3 text-center">
         {[
           ["14", "cases"],
-          ["11", "completed"],
-          ["1", "invoice"],
+          ["11", "confirmed"],
+          ["3", "waiting"],
         ].map(([n, l], i) => (
           <div key={l} className="rounded-xl bg-[var(--app-navy-tint)] py-3">
             <p className="font-serif text-xl font-semibold">
@@ -182,7 +182,7 @@ export function VolumeMock() {
           </div>
         ))}
       </div>
-      <p className="mt-4 text-xs leading-5 text-[var(--color-muted-fg)]">One monthly invoice instead of a payment per traveler. Rates agreed with you.</p>
+      <p className="mt-4 text-xs leading-5 text-[var(--color-muted-fg)]">Pay for each case once its traveler has confirmed.</p>
     </Chrome>
   );
 }

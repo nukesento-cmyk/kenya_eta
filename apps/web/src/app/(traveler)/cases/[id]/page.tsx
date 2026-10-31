@@ -5,12 +5,13 @@ import { notFound } from "next/navigation";
 import { validateAnswers } from "@etahelp/validation";
 import { requireUser } from "@/lib/auth";
 import { caseStatusLabel } from "@/lib/case-status";
-import { workflowFor, OVERVIEW_ID } from "@/lib/workflow/config";
+import { workflowFor, OVERVIEW_ID, REVIEW_ID } from "@/lib/workflow/config";
 import { computeWorkflow, firstIncompleteStep } from "@/lib/workflow/state";
 import { StatusBadge } from "@/components/status-badge";
 import { CaseTimeline } from "@/components/case-timeline";
 import { MessageThread } from "@/components/message-thread";
 import { CaseWorkspace } from "@/components/workspace/case-workspace";
+import { TravelerPanel } from "@/components/org/traveler-panel";
 import {
   isDocumentAuthorized,
   listCaseEvents,
@@ -18,13 +19,18 @@ import {
 } from "@/features/cases/service";
 import { listCaseMessages } from "@/features/cases/messages";
 import { getCheckoutState } from "@/features/orders/service";
+import { listMembers } from "@/features/org/organizations";
 import {
   completeAnswersAction,
   confirmSubmittedAction,
+  requestTravelerConfirmationAction,
+  requestTravelerUploadsAction,
+  setOrgAssigneeAction,
   resubmitAnswersAction,
   saveAnswersAction,
   travelerMessageAction,
 } from "./actions";
+import { PageLoader } from "@/components/approval-loader";
 
 /** Official government portal. eTAhelp never submits on the traveler's behalf. */
 const OFFICIAL_ETA_PORTAL = "https://www.etakenya.go.ke";
@@ -60,8 +66,8 @@ async function CaseDetail({
 
   const state = await getCheckoutState(id, user.id);
   if (!state) notFound();
-  const { caseRow, price, paidOrder, canPay } = state;
-  const [events, messages, docs, validation] = await Promise.all([
+  const { caseRow, price, paidOrder, canPay, traveler, blockedReason } = state;
+  const [events, messages, docs, validation, members] = await Promise.all([
     listCaseEvents(caseRow.id),
     listCaseMessages(caseRow.id, { includeInternal: false }),
     listDocumentsForCase(caseRow.id),
@@ -69,6 +75,7 @@ async function CaseDetail({
       caseId: caseRow.id,
       fileLookup: { isAuthorizedForCase: isDocumentAuthorized },
     }),
+    caseRow.organizationId ? listMembers(caseRow.organizationId) : Promise.resolve([]),
   ]);
 
   const status = caseRow.status;
@@ -84,8 +91,12 @@ async function CaseDetail({
     validation.issues,
   );
   const started = Object.keys(caseRow.answers).length > 0;
+  const nextStep = firstIncompleteStep(workflow);
+  // A business case that's complete but waiting on the traveler: the next
+  // action (asking them to confirm) is on the overview, not the review.
   const initialStep =
-    step ?? (mode === "draft" && started ? firstIncompleteStep(workflow) : OVERVIEW_ID);
+    step ??
+    (mode === "draft" && started ? (traveler && blockedReason && nextStep === REVIEW_ID ? OVERVIEW_ID : nextStep) : OVERVIEW_ID);
 
   const overview = (
     <div className="space-y-8 text-sm leading-6">
@@ -95,6 +106,21 @@ async function CaseDetail({
         </p>
       )}
       <p className="text-base">{STATUS_HELP[status]}</p>
+
+      {traveler && (
+        <TravelerPanel
+          caseId={caseRow.id}
+          traveler={traveler}
+          answers={caseRow.answers}
+          status={status}
+          answersComplete={validation.valid}
+          action={requestTravelerConfirmationAction}
+          uploadAction={requestTravelerUploadsAction}
+          members={members.map((m) => ({ userId: m.userId, label: m.fullName ? `${m.fullName} (${m.email})` : m.email }))}
+          assigneeUserId={caseRow.orgAssigneeUserId}
+          assignAction={setOrgAssigneeAction}
+        />
+      )}
 
       {mode === "correction" && latestCorrection && (
         <div className="rounded-xl border border-amber-300 bg-amber-50/70 p-5">
@@ -138,14 +164,17 @@ async function CaseDetail({
           <p className="text-xs uppercase tracking-wider text-[var(--color-muted-fg)]">Payment</p>
           {paidOrder ? (
             <p className="mt-1">
-              Paid ·{" "}
+              {paidOrder.status === "invoiced" ? "On your organisation's invoice" : "Paid"} ·{" "}
               <Link href={`/cases/${caseRow.id}/receipt`} className="text-[var(--color-primary)] underline">
-                View receipt
+                {paidOrder.status === "invoiced" ? "View details" : "View receipt"}
               </Link>
             </p>
           ) : price ? (
             <p className="mt-1">
               Service fee {formatMoney(price.amountMinor, price.currency)}
+              {"percentOff" in price && price.percentOff > 0 && (
+                <span className="text-[var(--app-green-ink)]"> (volume price, {price.percentOff}% off)</span>
+              )}
               {status === "awaiting_payment" && canPay && (
                 <>
                   {" · "}
@@ -190,7 +219,8 @@ async function CaseDetail({
   return (
     <CaseWorkspace
       caseId={caseRow.id}
-      caseTitle="Kenya eTA"
+      caseTitle={traveler ? `Kenya eTA · ${traveler.fullName}` : "Kenya eTA"}
+      backLink={traveler ? { href: "/org/cases", label: "Back to organisation cases" } : undefined}
       serviceCode={caseRow.serviceCode}
       statusLabel={caseStatusLabel(status)}
       statusBadge={<StatusBadge status={status} />}
@@ -208,6 +238,7 @@ async function CaseDetail({
               paid: !!paidOrder,
               checkoutHref: `/cases/${caseRow.id}/checkout`,
               receiptHref: `/cases/${caseRow.id}/receipt`,
+              note: blockedReason,
             }
           : null
       }
@@ -225,7 +256,7 @@ export default function CaseDetailPage({
   searchParams: Promise<{ error?: string; step?: string }>;
 }) {
   return (
-    <Suspense fallback={<p className="p-8 text-sm text-[var(--color-muted-fg)]">Loading case…</p>}>
+    <Suspense fallback={<PageLoader label="Preparing your application…" />}>
       <CaseDetail params={params} searchParams={searchParams} />
     </Suspense>
   );

@@ -1,10 +1,10 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { getActiveBrand } from "@/lib/brand-resolver";
-import { NAV_LEFT, NAV_RIGHT } from "@/lib/site-nav";
+import { NAV_LEFT, NAV_LINKS, NAV_RIGHT } from "@/lib/site-nav";
 import { AccountNav, AccountNavFallback, DrawerAccount } from "./account-nav";
 import { NavDrawer } from "./nav-drawer";
-import { NavDropdown } from "./nav-dropdown";
+import { NavDropdown, NavLink } from "./nav-dropdown";
 
 /**
  * Three balanced zones: menus on the left, the logo in the middle, menus and
@@ -44,6 +44,9 @@ export function PublicHeader() {
           <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
             {NAV_LEFT.map((g) => (
               <NavDropdown key={g.id} group={g} />
+            ))}
+            {NAV_LINKS.map((l) => (
+              <NavLink key={l.href} {...l} />
             ))}
           </nav>
         </div>

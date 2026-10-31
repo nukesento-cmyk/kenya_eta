@@ -44,6 +44,33 @@ export default async function TermsPage() {
       </ul>
       <p>We may cancel a case that uses false information or someone else&apos;s documents.</p>
 
+      <h2 id="business">Business accounts</h2>
+      <p>
+        An organisation can open a business account to prepare applications for its
+        staff, clients or guests. The person who creates it accepts these terms for the
+        organisation and confirms they&apos;re allowed to. The organisation agrees to:
+      </p>
+      <ul>
+        <li>apply only for people who have asked it to, or agreed to it, and collect their details lawfully;</li>
+        <li>enter true, complete details, and the traveler&apos;s own email address for their confirmation;</li>
+        <li>invite only people who work for or with it, and remove them when they leave (owners are responsible for their team);</li>
+        <li>
+          pay for each case once its traveler has confirmed their details, at the price shown (which includes any automatic
+          volume discount): either straight away, or, if we&apos;ve agreed monthly invoicing, on that month&apos;s invoice,
+          payable within 14 days of issue. While an invoice is overdue, or the credit limit we agreed is reached, new cases
+          are paid for up front.
+        </li>
+      </ul>
+      <p>
+        The traveler&apos;s confirmation is required before any case is paid for or
+        reviewed; if they decline, the case can&apos;t go ahead until they confirm.
+        Refunds work as below and are paid back to the payment used; for a case on an invoice that hasn&apos;t been issued,
+        we take it off the invoice instead. We may pause a
+        business account that breaks these terms; its members can still see their
+        cases, and paid cases carry on. Any arrangement between the organisation and its
+        travelers (for example, who pays the organisation) is between them.
+      </p>
+
       <h2 id="refunds">Refund policy</h2>
       <RefundTable />
       <p>

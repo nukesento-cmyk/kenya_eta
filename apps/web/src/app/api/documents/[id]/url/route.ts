@@ -4,7 +4,8 @@ import { requireUser } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { db } from "@/lib/db";
 import { documents, cases } from "@etahelp/db";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
+import { caseAccess, isUuid } from "@/features/cases/service";
 
 export async function GET(
   request: Request,
@@ -14,7 +15,9 @@ export async function GET(
   const user = await requireUser();
   const supabase = await createSupabaseServerClient();
 
-  // Ownership check: document must belong to a case the user owns
+  if (!isUuid(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+  // Access check: the document's case must be the user's own, or their organisation's.
   const [row] = await db
     .select({ storageKey: documents.storageKey })
     .from(documents)
@@ -22,7 +25,8 @@ export async function GET(
     .where(
       and(
         eq(documents.id, id),
-        eq(cases.ownerUserId, user.id),
+        isNull(documents.deletedAt),
+        caseAccess(user.id),
       ),
     )
     .limit(1);

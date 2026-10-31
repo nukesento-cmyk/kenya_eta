@@ -1,5 +1,5 @@
 import { and, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
-import { auditLogs, caseEvents, cases, documents } from "@etahelp/db";
+import { auditLogs, caseEvents, caseTravelers, cases, documents } from "@etahelp/db";
 import { db } from "@/lib/db";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
@@ -128,6 +128,12 @@ export async function purgeCasePersonalData(
     }
     // updatedAt is left alone: this isn't activity on the case.
     await tx.update(cases).set({ answers: {} }).where(eq(cases.id, caseId));
+    // eTAhelp Business: the traveler's name and email go too (the organisation
+    // keeps the case, its timeline and payment, not the person's details).
+    await tx
+      .update(caseTravelers)
+      .set({ fullName: "[deleted]", email: "[deleted]", consentTokenHash: null, uploadTokenHash: null, consentDeclineReason: null })
+      .where(eq(caseTravelers.caseId, caseId));
     await tx.insert(caseEvents).values({
       caseId,
       actorUserId: opts.actorUserId,

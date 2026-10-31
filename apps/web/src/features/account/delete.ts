@@ -7,6 +7,7 @@ import {
   deletionRequests,
   emailOutbox,
   orders,
+  organizationMembers,
   profiles,
 } from "@etahelp/db";
 import { db } from "@/lib/db";
@@ -50,6 +51,19 @@ export async function deleteAccount(userId: string) {
   if (await getStaffRole(userId)) {
     throw new AccountDeletionError(
       "Staff accounts can't be deleted here. Ask an admin to remove your staff role first.",
+    );
+  }
+
+  // eTAhelp Business: an organisation's cases belong to the organisation, so
+  // they must stay with it. Leaving moves them to an owner (features/org).
+  const [membership] = await db
+    .select({ id: organizationMembers.organizationId })
+    .from(organizationMembers)
+    .where(eq(organizationMembers.userId, userId))
+    .limit(1);
+  if (membership) {
+    throw new AccountDeletionError(
+      "You're in an organisation. Leave it first (Business → Team), so its cases stay with the organisation, then delete your account.",
     );
   }
 

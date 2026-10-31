@@ -9,6 +9,7 @@ import { getEmailSettings } from "@/features/settings/emails";
 
 export type CaseNotice =
   | "payment_confirmed"
+  | "added_to_invoice"
   | "request_correction"
   | "approve_for_handoff"
   | "complete"
@@ -32,6 +33,11 @@ const TEMPLATES: Record<
   CaseNotice,
   { audience: Audience; subject: string; body: string }
 > = {
+  added_to_invoice: {
+    audience: "traveler",
+    subject: "Case added to your invoice",
+    body: "This case has been added to your organisation's monthly invoice, and our team will now review it. We'll let you know if anything needs changing.",
+  },
   payment_confirmed: {
     audience: "traveler",
     subject: "Payment received",
@@ -101,13 +107,16 @@ const TEMPLATES: Record<
 
 const assignee = alias(profiles, "assignee");
 const owner = alias(profiles, "owner");
+const orgAssignee = alias(profiles, "org_assignee");
 
 async function deliver(caseId: string, notice: CaseNotice) {
   const template = TEMPLATES[notice];
   const [row] = await db
-    .select({ ownerEmail: owner.email, assigneeEmail: assignee.email })
+    .select({ ownerEmail: owner.email, assigneeEmail: assignee.email, orgAssigneeEmail: orgAssignee.email })
     .from(cases)
     .innerJoin(owner, eq(cases.ownerUserId, owner.id))
+    // eTAhelp Business: the member looking after the case gets its emails.
+    .leftJoin(orgAssignee, eq(cases.orgAssigneeUserId, orgAssignee.id))
     .leftJoin(assignee, eq(cases.assignedToUserId, assignee.id))
     .where(eq(cases.id, caseId))
     .limit(1);
@@ -120,7 +129,7 @@ async function deliver(caseId: string, notice: CaseNotice) {
   let to: string | null;
   let link: string;
   if (template.audience === "traveler") {
-    to = row.ownerEmail;
+    to = row.orgAssigneeEmail ?? row.ownerEmail;
     link = `${siteUrl}/cases/${caseId}`;
   } else {
     // The assigned reviewer, otherwise the team alerts address (set in .env

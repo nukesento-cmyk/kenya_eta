@@ -59,6 +59,7 @@ function structuredData(post: Post) {
         datePublished: post.published,
         dateModified: post.updated ?? post.published,
         keywords: post.tags.join(", "),
+        citation: post.sources.map((s) => s.url),
         articleSection: category,
         publisher: { "@type": "Organization", name: config.legalEntity.replace(/\.$/, ""), url: absoluteUrl("/") },
         author: { "@type": "Organization", name: config.displayName },
