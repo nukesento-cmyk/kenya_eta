@@ -1,6 +1,7 @@
 import "./load-env"; // reads DATABASE_URL from apps/web/.env.local if not set
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
+import { sslFor } from "./ssl";
 import { brands, brandDomains, serviceCatalog } from "./schema";
 import { seeds, brandDomains as domainMap } from "@etahelp/brand";
 import { brandConfigSchema } from "@etahelp/validation";
@@ -10,7 +11,7 @@ async function seed() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is required");
 
-  const client = postgres(url, { max: 1 });
+  const client = postgres(url, { max: 1, ssl: sslFor(url) });
   const db = drizzle(client);
 
   try {

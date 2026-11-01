@@ -1,6 +1,7 @@
 import "./load-env"; // reads DATABASE_URL from apps/web/.env.local if not set
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
+import { sslFor } from "./ssl";
 import { requirementSets, requirementVersions } from "./schema";
 import {
   requirementDefinitionSchema,
@@ -32,7 +33,7 @@ async function seed() {
     }
   }
 
-  const client = postgres(url, { max: 1 });
+  const client = postgres(url, { max: 1, ssl: sslFor(url) });
   const db = drizzle(client);
 
   try {

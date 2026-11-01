@@ -4,11 +4,12 @@
 // Run: pnpm --filter @etahelp/db db:check-rls
 import "./load-env"; // reads DATABASE_URL from apps/web/.env.local if not set
 import postgres from "postgres";
+import { sslFor } from "./ssl";
 
 async function main() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is required");
-  const sql = postgres(url, { max: 1 });
+  const sql = postgres(url, { max: 1, ssl: sslFor(url) });
   try {
     const rows = await sql<{ tablename: string }[]>`
       select tablename from pg_tables

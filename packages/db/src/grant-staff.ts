@@ -7,6 +7,7 @@
 import "./load-env"; // reads DATABASE_URL from apps/web/.env.local if not set
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
+import { sslFor } from "./ssl";
 import { eq } from "drizzle-orm";
 import { auditLogs, profiles, staffMembers, staffRoleEnum } from "./schema";
 
@@ -22,7 +23,7 @@ async function main() {
 
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is required");
-  const client = postgres(url, { max: 1 });
+  const client = postgres(url, { max: 1, ssl: sslFor(url) });
   const db = drizzle(client);
 
   try {

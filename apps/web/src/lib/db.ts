@@ -1,5 +1,6 @@
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
+import { sslFor } from "@etahelp/db";
 
 // Server-only. Never import this from a client component.
 //
@@ -14,5 +15,7 @@ const client = postgres(url, {
   prepare: !/:6543\//.test(url),
   idle_timeout: 20,
   connect_timeout: 10,
+  // Hosted Supabase refuses unencrypted connections; local Docker has no SSL.
+  ssl: sslFor(url),
 });
 export const db = drizzle(client);
