@@ -19,7 +19,8 @@ export const etahelp: BrandConfig = {
   heroHeadline: "Kenya eTAs, done right — for travelers and the businesses that move them.",
   heroSubheadline:
     "Prepare your application with a personalized checklist and human review. Or bring your agency, school or team onto one dashboard for every traveler, now in early access.",
-  supportEmail: "support@etahelp.com",
+  // Temporary until support@etahelp.co.ke is set up; change it in Staff → Email addresses (no deploy needed).
+  supportEmail: "etahelp@gmail.com",
   privacyPolicyUrl: "https://etahelp.com/privacy",
   termsUrl: "https://etahelp.com/terms",
   companyAddress: "Nairobi, Kenya",
