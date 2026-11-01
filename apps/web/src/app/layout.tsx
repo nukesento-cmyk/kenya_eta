@@ -14,14 +14,15 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { default: brand.config.metaTitle, template: `%s · ${brand.config.displayName}` },
     description: brand.config.metaDescription,
     applicationName: brand.config.displayName,
-    icons: { icon: brand.config.faviconUrl },
+    // Icons come from app/icon.svg and app/apple-icon.tsx (the brand favicon file never existed).
     openGraph: {
       type: "website",
       siteName: brand.config.displayName,
       locale: "en_GB",
       title: brand.config.metaTitle,
       description: brand.config.metaDescription,
-      images: brand.config.ogImageUrl ? [brand.config.ogImageUrl] : [],
+      // Defaults to app/opengraph-image.tsx unless the brand supplies its own.
+      ...(brand.config.ogImageUrl ? { images: [brand.config.ogImageUrl] } : {}),
     },
     twitter: { card: "summary_large_image" },
     alternates: { types: { "text/plain": "/llms.txt" } },

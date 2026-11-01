@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { Suspense } from "react";
@@ -46,6 +47,8 @@ function LaneTag({ children }: { children: React.ReactNode }) {
     </span>
   );
 }
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 export default async function LandingPage() {
   const { config } = getActiveBrand();

@@ -1,9 +1,18 @@
+import type { Metadata } from "next";
 import { getActiveBrand } from "@/lib/brand-resolver";
 import { LegalPage } from "@/components/legal-page";
 import { getEmailSettings } from "@/features/settings/emails";
 
 // Keep in step with the "eTAhelp — Privacy Notice and Terms of Service" doc,
 // and bump LEGAL_VERSION in src/lib/legal.ts whenever the wording changes.
+
+export const metadata: Metadata = {
+  title: "Privacy Notice",
+  description:
+    "How eTAhelp collects, uses, stores and deletes your personal data and documents, including deleting passport copies 30 days after your case closes.",
+  alternates: { canonical: "/privacy" },
+};
+
 export default async function PrivacyPage() {
   const { config } = getActiveBrand();
   const { privacy_email: privacyEmail } = await getEmailSettings();

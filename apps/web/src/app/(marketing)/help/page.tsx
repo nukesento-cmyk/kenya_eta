@@ -4,7 +4,12 @@ import { BookOpen, CircleQuestionMark, ExternalLink, Mail, ReceiptText } from "l
 import { POPULAR_FAQ } from "@/lib/faq";
 import { FaqList } from "@/components/faq-list";
 
-export const metadata: Metadata = { title: "Help" };
+export const metadata: Metadata = {
+  title: "Help",
+  description:
+    "Help with your Kenya eTA application on eTAhelp: how it works, fees, refunds, your documents and how to contact a person.",
+  alternates: { canonical: "/help" },
+};
 
 const ROUTES = [
   { href: "/faq", icon: CircleQuestionMark, title: "All questions", note: "Answers about applying, fees and your data." },

@@ -3,7 +3,12 @@ import Link from "next/link";
 import { FAQ_GROUPS } from "@/lib/faq";
 import { FaqList } from "@/components/faq-list";
 
-export const metadata: Metadata = { title: "Frequently asked questions" };
+export const metadata: Metadata = {
+  title: "Frequently asked questions",
+  description:
+    "Straight answers about Kenya eTAs and eTAhelp: who needs an eTA, documents, fees, timing, refunds and what happens to your data.",
+  alternates: { canonical: "/faq" },
+};
 
 // Lets search engines show the answers directly (schema.org FAQPage).
 const structuredData = JSON.stringify({

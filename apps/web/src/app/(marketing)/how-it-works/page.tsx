@@ -2,7 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ContentSection, PageIntro } from "@/components/content-section";
 
-export const metadata: Metadata = { title: "How it works" };
+export const metadata: Metadata = {
+  title: "How it works",
+  description:
+    "How eTAhelp works: create an account, answer questions built for your trip, upload documents, have them checked, then submit your Kenya eTA on the official portal.",
+  alternates: { canonical: "/how-it-works" },
+};
 
 const PROCESS = [
   { who: "You", title: "Create an account", body: "Sign up with your email. Your case is saved as you go." },

@@ -4,7 +4,12 @@ import { getActiveBrand } from "@/lib/brand-resolver";
 import { ContentSection, PageIntro } from "@/components/content-section";
 import { ServiceCards } from "@/components/service-cards";
 
-export const metadata: Metadata = { title: "Pricing" };
+export const metadata: Metadata = {
+  title: "Pricing",
+  description:
+    "eTAhelp service fees per case, shown before you pay: guided self-service, assisted review or complex case coordination. The government eTA fee is separate and paid on the official portal.",
+  alternates: { canonical: "/pricing" },
+};
 
 export default function PricingPage() {
   const { config } = getActiveBrand();

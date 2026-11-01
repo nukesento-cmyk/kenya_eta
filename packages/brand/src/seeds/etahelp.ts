@@ -35,7 +35,8 @@ export const etahelp: BrandConfig = {
     requirePhone: false,
   },
   metaTitle: "eTAhelp — Kenya eTA assistance",
-  metaDescription: "Guided Kenya eTA preparation and document review.",
+  metaDescription:
+    "Get your Kenya eTA right first time: a checklist for your trip, secure uploads and human review before you submit on the official portal. Not a government site.",
   businessSubdomainEnabled: true,
   reservedSubdomains: [],
 };

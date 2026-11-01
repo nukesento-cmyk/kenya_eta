@@ -3,7 +3,12 @@ import Link from "next/link";
 import { getActiveBrand } from "@/lib/brand-resolver";
 import { ContentSection, PageIntro } from "@/components/content-section";
 
-export const metadata: Metadata = { title: "About" };
+export const metadata: Metadata = {
+  title: "About",
+  description:
+    "eTAhelp is a private Kenya eTA assistance service in Nairobi. We help travelers and businesses prepare complete applications; eTAs are issued only on the official government portal.",
+  alternates: { canonical: "/about" },
+};
 
 const PRINCIPLES = [
   { title: "Accuracy first", body: "Every answer is checked against the rules and your documents, so what you submit is complete and consistent." },

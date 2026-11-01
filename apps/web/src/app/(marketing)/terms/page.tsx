@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { getActiveBrand } from "@/lib/brand-resolver";
 import { LegalPage } from "@/components/legal-page";
 import { RefundTable } from "@/components/refund-table";
@@ -5,6 +6,14 @@ import { getEmailSettings } from "@/features/settings/emails";
 
 // Keep in step with the "eTAhelp — Privacy Notice and Terms of Service" doc,
 // and bump LEGAL_VERSION in src/lib/legal.ts whenever the wording changes.
+
+export const metadata: Metadata = {
+  title: "Terms of Service",
+  description:
+    "The terms for using eTAhelp's Kenya eTA preparation and review service, including fees, refunds and what we do and don't do.",
+  alternates: { canonical: "/terms" },
+};
+
 export default async function TermsPage() {
   const { config } = getActiveBrand();
   const { support_email: supportEmail } = await getEmailSettings();

@@ -3,7 +3,12 @@ import { LegalPage } from "@/components/legal-page";
 import { RefundTable } from "@/components/refund-table";
 import { getEmailSettings } from "@/features/settings/emails";
 
-export const metadata: Metadata = { title: "Refund & cancellation policy" };
+export const metadata: Metadata = {
+  title: "Refund & cancellation policy",
+  description:
+    "When and how eTAhelp refunds its service fee, stage by stage. The government eTA fee is paid to the Government of Kenya on the official portal; we don't collect or refund it.",
+  alternates: { canonical: "/refunds" },
+};
 
 // Part of the Terms (same version number). Keep in step with them, and bump
 // LEGAL_VERSION in src/lib/legal.ts whenever the wording changes.

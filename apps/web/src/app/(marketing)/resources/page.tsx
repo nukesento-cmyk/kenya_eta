@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { ExternalLink } from "lucide-react";
 
 const RESOURCES = [
@@ -17,6 +18,14 @@ const RESOURCES = [
     note: "Kenyan embassies and missions abroad.",
   },
 ];
+
+
+export const metadata: Metadata = {
+  title: "Official resources",
+  description:
+    "Official Kenya government websites: the eTA portal (apply, pay the government fee, check status), immigration rules and Kenyan embassies. eTAhelp is a private service, not the government.",
+  alternates: { canonical: "/resources" },
+};
 
 export default function ResourcesPage() {
   return (

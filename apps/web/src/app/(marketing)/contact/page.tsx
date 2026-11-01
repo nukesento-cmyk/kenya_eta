@@ -4,7 +4,12 @@ import { getActiveBrand } from "@/lib/brand-resolver";
 import { getEmailSettings } from "@/features/settings/emails";
 import { ContactForm } from "./contact-form";
 
-export const metadata: Metadata = { title: "Contact us" };
+export const metadata: Metadata = {
+  title: "Contact us",
+  description:
+    "Contact eTAhelp. We read every message and reply by email. Questions about a case go through Messages in your account.",
+  alternates: { canonical: "/contact" },
+};
 
 export default async function ContactPage() {
   const { config } = getActiveBrand();

@@ -1,7 +1,12 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/legal-page";
 
-export const metadata: Metadata = { title: "Cookie notice" };
+export const metadata: Metadata = {
+  title: "Cookie notice",
+  description:
+    "The cookies eTAhelp uses, why, and how to control them.",
+  alternates: { canonical: "/cookies" },
+};
 
 // Part of the Privacy Notice (same version number). If you add analytics,
 // chat widgets or anything else that stores data in the browser, list it
