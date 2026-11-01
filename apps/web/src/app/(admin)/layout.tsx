@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { PageSkeleton } from "@/components/page-skeleton";
 import { requireStaffWithRole } from "@/lib/auth";
 import { getActiveBrand } from "@/lib/brand-resolver";
+import { getSiteLogoUrl } from "@/features/settings/logo";
 import { ROLE_LABELS, roleHas, type Permission } from "@/lib/permissions";
 import type { StaffNavIcon } from "@/components/staff-nav";
 import { StaffShell as StaffFrame } from "@/components/staff-shell";
@@ -29,9 +30,10 @@ async function StaffShell({ children }: { children: React.ReactNode }) {
   await connection();
   const { user, role } = await requireStaffWithRole(null); // writers have no case access
   const { config } = getActiveBrand();
+  const logoUrl = await getSiteLogoUrl();
   return (
     <StaffFrame
-      brand={{ name: config.displayName, logoUrl: config.logoUrl }}
+      brand={{ name: config.displayName, logoUrl }}
       role={ROLE_LABELS[role]}
       email={user.email ?? ""}
       items={NAV.filter((n) => roleHas(role, n.permission)).map(({ href, label, icon }) => ({ href, label, icon }))}

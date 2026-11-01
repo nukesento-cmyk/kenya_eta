@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Briefcase, FolderOpen, LayoutDashboard, Settings } from "lucide-react";
 import { getActiveBrand } from "@/lib/brand-resolver";
+import { getSiteLogoUrl } from "@/features/settings/logo";
 import {
   SIDE_NAV_ICON,
   SIDE_NAV_STATIC_PANEL,
@@ -16,7 +17,7 @@ const NAV = [
   { href: "/account", label: "Settings", icon: Settings },
 ];
 
-export function DashboardSidebar({
+export async function DashboardSidebar({
   email,
   isStaff = false,
 }: {
@@ -25,9 +26,10 @@ export function DashboardSidebar({
   isStaff?: boolean;
 }) {
   const { config } = getActiveBrand();
+  const logoUrl = await getSiteLogoUrl();
   return (
     <aside className={SIDE_NAV_STATIC_PANEL}>
-      <SideNavBrand href="/dashboard" logoUrl={config.logoUrl} name={config.displayName} />
+      <SideNavBrand href="/dashboard" logoUrl={logoUrl} name={config.displayName} />
       <nav aria-label="Account" className="flex-1">
         <ul className="space-y-1">
           {NAV.map(({ href, label, icon: Icon }) => (

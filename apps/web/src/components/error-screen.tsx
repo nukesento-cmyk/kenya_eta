@@ -34,7 +34,7 @@ export function ErrorScreen({
     <StatusScreen
       eyebrow="Something went wrong"
       title="This page didn't load"
-      brand={showBrand ? { name: brand.displayName, logoUrl: brand.logoUrl } : undefined}
+      brand={showBrand ? { name: brand.displayName, logoUrl: null } : undefined}
       actions={
         <>
           <button

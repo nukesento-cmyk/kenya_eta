@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BrandMark } from "./brand-mark";
 
 /**
  * Shared look for "page not found", "something went wrong" and "no access"
@@ -16,14 +17,13 @@ export function StatusScreen({
   children?: React.ReactNode;
   actions?: React.ReactNode;
   /** Shown above the message on screens that have no header of their own. */
-  brand?: { name: string; logoUrl: string };
+  brand?: { name: string; logoUrl: string | null };
 }) {
   return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center px-4 py-16 text-center">
       {brand && (
         <Link href="/" className="mb-12 flex items-center gap-2.5">
-          <img src={brand.logoUrl} alt="" className="h-8" />
-          <span className="font-serif text-lg font-semibold tracking-tight">{brand.name}</span>
+          <BrandMark logoUrl={brand.logoUrl} name={brand.name} />
         </Link>
       )}
       <div className="max-w-lg">

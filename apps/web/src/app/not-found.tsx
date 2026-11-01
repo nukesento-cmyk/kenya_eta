@@ -1,17 +1,19 @@
 import Link from "next/link";
 import { getActiveBrand } from "@/lib/brand-resolver";
+import { getSiteLogoUrl } from "@/features/settings/logo";
 import { StatusScreen } from "@/components/status-screen";
 
 // Any address that doesn't exist. The root layout has no header, so this
 // screen brings the logo itself.
-export default function NotFound() {
+export default async function NotFound() {
   const { config } = getActiveBrand();
+  const logoUrl = await getSiteLogoUrl();
   return (
     <main>
       <StatusScreen
         eyebrow="Error 404"
         title="Page not found"
-        brand={{ name: config.displayName, logoUrl: config.logoUrl }}
+        brand={{ name: config.displayName, logoUrl }}
         actions={
           <>
             <Link href="/" className="btn-primary">Go to the home page</Link>

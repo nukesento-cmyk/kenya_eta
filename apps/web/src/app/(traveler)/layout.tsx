@@ -5,6 +5,7 @@ import { PageSkeleton } from "@/components/page-skeleton";
 import { requireUser } from "@/lib/auth";
 import { getStaffRole } from "@/lib/permissions";
 import { getActiveBrand } from "@/lib/brand-resolver";
+import { getSiteLogoUrl } from "@/features/settings/logo";
 import { AppShell } from "@/components/app-shell";
 
 // Private or account pages: keep them out of search results.
@@ -15,13 +16,14 @@ async function AuthenticatedShell({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   const staffRole = await getStaffRole(user.id);
   const { config } = getActiveBrand();
+  const logoUrl = await getSiteLogoUrl();
   return (
     <AppShell
       sidebar={{
         email: user.email ?? "",
         isStaff: !!staffRole,
         brandName: config.displayName,
-        logoUrl: config.logoUrl,
+        logoUrl,
       }}
     >
       {children}

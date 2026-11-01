@@ -744,6 +744,11 @@ import {
   export const themeSettings = pgTable("theme_settings", {
     brandSlug: text("brand_slug").primaryKey(),
     colors: jsonb("colors").$type<Record<string, string>>().default({}).notNull(),
+    // Optional uploaded logo (Staff → Appearance), base64 without the data: prefix.
+    // Small by design (capped at 200 KB on upload); null = show the text wordmark.
+    logoData: text("logo_data"),
+    logoType: text("logo_type"),
+    logoUpdatedAt: timestamp("logo_updated_at", { withTimezone: true }),
     updatedByUserId: uuid("updated_by_user_id").references(() => profiles.id, {
       onDelete: "set null",
     }),

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BrandMark } from "./brand-mark";
 import { Globe } from "lucide-react";
 
 // Shared look for every side navigation (traveler, case, staff, business):
@@ -38,15 +39,14 @@ export function SideNavBrand({
   onClick,
 }: {
   href: string;
-  logoUrl: string;
+  logoUrl: string | null;
   name: string;
   badge?: string;
   onClick?: () => void;
 }) {
   return (
     <Link href={href} onClick={onClick} className="mb-8 flex items-center gap-2.5">
-      <img src={logoUrl} alt="" className="h-8" />
-      <span className="font-serif text-lg font-semibold tracking-tight">{name}</span>
+      <BrandMark logoUrl={logoUrl} name={name} />
       {badge && (
         <span className="ml-auto rounded-full bg-[var(--app-navy-tint)] px-2.5 py-0.5 text-xs font-medium text-[var(--color-primary)]">
           {badge}

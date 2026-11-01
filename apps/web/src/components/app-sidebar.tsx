@@ -31,7 +31,7 @@ export function AppSidebar({
   email: string;
   isStaff: boolean;
   brandName: string;
-  logoUrl: string;
+  logoUrl: string | null;
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();

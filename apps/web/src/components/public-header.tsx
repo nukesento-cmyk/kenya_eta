@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { getActiveBrand } from "@/lib/brand-resolver";
+import { getSiteLogoUrl } from "@/features/settings/logo";
+import { BrandMark } from "./brand-mark";
 import { NAV_LEFT, NAV_LINKS, NAV_RIGHT } from "@/lib/site-nav";
 import { AccountNav, AccountNavFallback, DrawerAccount } from "./account-nav";
 import { NavDrawer } from "./nav-drawer";
@@ -12,15 +14,18 @@ import { NavDropdown, NavLink } from "./nav-dropdown";
  * same width (minmax(0, 1fr)), so the logo stays centred whatever is beside it.
  * Below the lg breakpoint the left menus become a "Menu" drawer.
  */
-export function PublicHeader() {
+export async function PublicHeader() {
   const { config } = getActiveBrand();
+  const logoUrl = await getSiteLogoUrl();
 
   const logo = (withTagline: boolean) => (
     <Link href="/" className="group flex flex-col items-center text-center">
-      <span className="flex items-center gap-2.5">
-        <img src={config.logoUrl} alt="" className="h-7 sm:h-8" />
-        <span className="font-serif text-lg font-semibold tracking-tight sm:text-xl">{config.displayName}</span>
-      </span>
+      <BrandMark
+        logoUrl={logoUrl}
+        name={config.displayName}
+        imageClassName="h-7 sm:h-8"
+        textClassName="font-serif text-lg font-semibold tracking-tight sm:text-xl"
+      />
       {withTagline && (
         <span className="mt-0.5 hidden text-[0.625rem] font-medium uppercase tracking-[0.24em] text-[var(--color-muted-fg)] transition-colors group-hover:text-[var(--color-fg)] sm:block">
           {config.tagline}

@@ -10,6 +10,7 @@ import {
   resetThemeColors,
   saveThemeColors,
 } from "@/features/settings/theme";
+import { LogoError, removeSiteLogo, saveSiteLogo } from "@/features/settings/logo";
 
 export async function saveThemeAction(formData: FormData) {
   const user = await requireStaff("settings.manage");
@@ -33,4 +34,27 @@ export async function resetThemeAction() {
   await resetThemeColors(user.id);
   updateTag(THEME_CACHE_TAG);
   redirect("/admin/appearance?reset=1");
+}
+
+export async function saveLogoAction(formData: FormData) {
+  const user = await requireStaff("settings.manage");
+  const file = formData.get("logo");
+  try {
+    if (!(file instanceof File)) throw new LogoError("Choose a logo file first.");
+    await saveSiteLogo(user.id, file);
+  } catch (err) {
+    if (err instanceof LogoError) {
+      redirect(`/admin/appearance?error=${encodeURIComponent(err.message)}`);
+    }
+    throw err;
+  }
+  updateTag(THEME_CACHE_TAG);
+  redirect("/admin/appearance?logo=saved");
+}
+
+export async function removeLogoAction() {
+  const user = await requireStaff("settings.manage");
+  await removeSiteLogo(user.id);
+  updateTag(THEME_CACHE_TAG);
+  redirect("/admin/appearance?logo=removed");
 }

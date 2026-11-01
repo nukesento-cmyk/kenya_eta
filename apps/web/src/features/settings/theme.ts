@@ -82,7 +82,11 @@ export async function saveThemeColors(actorUserId: string, colors: ThemeColors) 
 export async function resetThemeColors(actorUserId: string) {
   const slug = getActiveBrand().slug;
   await db.transaction(async (tx) => {
-    await tx.delete(themeSettings).where(eq(themeSettings.brandSlug, slug));
+    // Colours only: an uploaded logo stays.
+    await tx
+      .update(themeSettings)
+      .set({ colors: {}, updatedByUserId: actorUserId, updatedAt: new Date() })
+      .where(eq(themeSettings.brandSlug, slug));
     await tx.insert(auditLogs).values({
       actorUserId,
       action: "settings.theme_reset",

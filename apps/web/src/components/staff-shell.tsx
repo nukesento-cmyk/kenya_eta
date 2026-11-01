@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { BrandMark } from "./brand-mark";
 import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import { StaffNav, type StaffNavIcon } from "./staff-nav";
@@ -19,7 +20,7 @@ export function StaffShell({
   items,
   children,
 }: {
-  brand: { name: string; logoUrl: string };
+  brand: { name: string; logoUrl: string | null };
   role: string;
   email: string;
   items: { href: string; label: string; icon: StaffNavIcon }[];
@@ -45,8 +46,7 @@ export function StaffShell({
     <div className="min-h-screen bg-[color-mix(in_srgb,var(--color-primary)_2%,var(--color-bg))] lg:flex">
       <div className="sticky top-0 z-30 flex items-center justify-between gap-3 bg-[color-mix(in_srgb,var(--color-bg)_90%,transparent)] px-4 py-3 shadow-sm backdrop-blur lg:hidden print:hidden">
         <Link href="/admin" className="flex min-w-0 items-center gap-2">
-          <img src={brand.logoUrl} alt="" className="h-7" />
-          <span className="truncate font-serif font-semibold">{brand.name}</span>
+          <BrandMark logoUrl={brand.logoUrl} name={brand.name} imageClassName="h-7" textClassName="truncate font-serif font-semibold" />
           <span className="shrink-0 rounded-full bg-[var(--app-navy-tint)] px-2 py-0.5 text-xs font-medium text-[var(--color-primary)]">
             {role}
           </span>
