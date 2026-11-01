@@ -6,6 +6,7 @@ import { profiles } from "@etahelp/db";
 import { db } from "@/lib/db";
 import { LEGAL_VERSION } from "@/lib/legal";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { friendlyAuthError } from "../_components/auth-errors";
 
 export async function signUpAction(formData: FormData) {
   const email = String(formData.get("email") ?? "");
@@ -31,7 +32,7 @@ export async function signUpAction(formData: FormData) {
   });
 
   if (error) {
-    redirect(`/sign-up?error=${encodeURIComponent(error.message)}`);
+    redirect(`/sign-up?error=${encodeURIComponent(friendlyAuthError("signUpAction", error))}`);
   }
 
   // The auth trigger has already created the profile row; record which

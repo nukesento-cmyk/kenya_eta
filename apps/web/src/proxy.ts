@@ -55,7 +55,7 @@ export async function proxy(request: NextRequest) {
 }
 
 /** Pages that need an account. */
-const PROTECTED_PREFIXES = ["/dashboard", "/cases", "/messages", "/account", "/org", "/admin", "/staff-verification"];
+const PROTECTED_PREFIXES = ["/dashboard", "/cases", "/messages", "/account", "/org", "/admin", "/staff-verification", "/reset-password"];
 
 /** Pages that make no sense once signed in. */
 const SIGNED_OUT_ONLY = ["/sign-in", "/sign-up"];

@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { friendlyAuthError } from "../_components/auth-errors";
 
 export async function signInAction(formData: FormData) {
   const email = String(formData.get("email") ?? "").trim();
@@ -27,8 +28,8 @@ export async function signInAction(formData: FormData) {
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
 
   if (error) {
-    console.error("[signInAction] auth error:", error.status, error.message);
-    redirect(`/sign-in?error=${encodeURIComponent(error.message)}&next=${encodeURIComponent(next)}`);
+    const message = friendlyAuthError("signInAction", error);
+    redirect(`/sign-in?error=${encodeURIComponent(message)}&next=${encodeURIComponent(next)}`);
   }
 
   if (!data.session) {
