@@ -16,6 +16,15 @@
   # Next.js 16 needs Node 20.9 or later.
   NODE_VERSION = "22"
 
+  # Netlify's secret scan fails the build when a variable marked "secret"
+  # appears in the code or the built site. These are public by design:
+  # NEXT_PUBLIC_* values are built into the pages every visitor downloads, and
+  # the rest are addresses and settings shown on the site. Real secrets
+  # (DATABASE_URL, SUPABASE_SERVICE_ROLE_KEY, PAYSTACK_SECRET_KEY, CRON_SECRET,
+  # SMTP_URL, SENTRY_AUTH_TOKEN, BLOG_GITHUB_TOKEN) are NOT listed: keep them
+  # marked secret, and never add them here.
+  SECRETS_SCAN_OMIT_KEYS = "NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,NEXT_PUBLIC_SITE_URL,NEXT_PUBLIC_SENTRY_DSN,NEXT_PUBLIC_SENTRY_ENVIRONMENT,NEXT_PUBLIC_SOCIAL_TWITTER,NEXT_PUBLIC_SOCIAL_FACEBOOK,NEXT_PUBLIC_SOCIAL_INSTAGRAM,NEXT_PUBLIC_SOCIAL_LINKEDIN,NEXT_PUBLIC_SOCIAL_YOUTUBE,NEXT_PUBLIC_SOCIAL_TIKTOK,NEXT_PUBLIC_SOCIAL_WHATSAPP,ACTIVE_BRAND_SLUG,APP_ENV,EMAIL_FROM,SUPPORT_EMAIL,PRIVACY_EMAIL,CONTACT_INBOX_EMAIL,STAFF_NOTIFY_EMAIL,BLOG_GITHUB_REPO,BLOG_GITHUB_BASE,DOCUMENT_RETENTION_DAYS,ABANDONED_CASE_RETENTION_DAYS,SENTRY_ORG,SENTRY_PROJECT"
+
 [functions]
   # The scheduled jobs (cron-*.mts). The Next.js app's own functions are
   # created by Netlify's Next.js adapter; nothing to configure for those.
