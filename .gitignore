@@ -100,3 +100,10 @@ ngrok.log
 
 # Netlify CLI (local builds and dev)
 .netlify
+.agents/skills/**/node_modules/
+.agents/skills/**/.cache/
+.agents/skills/**/*.log
+skills-lock.json
+
+# Personal notes (kept locally, not deployed)
+to-do.md
