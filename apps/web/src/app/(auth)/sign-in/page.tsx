@@ -1,8 +1,11 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
-import { AuthCard, AuthField, AuthLink } from "../_components/auth-ui";
+import { AuthField, AuthLink, AuthPage } from "../_components/auth-ui";
 import { SubmitButton } from "../_components/submit-button";
 import { signInAction } from "./actions";
 import { SignInFeedback } from "./sign-in-feedback";
+
+export const metadata: Metadata = { title: "Sign in" };
 
 export default function SignInPage({
   searchParams,
@@ -10,40 +13,37 @@ export default function SignInPage({
   searchParams: Promise<{ error?: string; next?: string }>;
 }) {
   return (
-    <AuthCard
-      title="Sign in"
-      subtitle="Welcome back. Sign in to see your cases and messages."
-      footer={
+    <AuthPage
+      title="Welcome back"
+      intro="Sign in to pick up your application where you left off, check messages from your reviewer and see your case status."
+      cardFooter={
         <>
           New here? <AuthLink href="/sign-up">Create an account</AuthLink>
         </>
       }
     >
+      <h2 className="sr-only">Sign in</h2>
       <Suspense fallback={null}>
         <SignInFeedback searchParams={searchParams} />
       </Suspense>
 
-      <form action={signInAction} className="mt-6 space-y-5">
+      <form action={signInAction} className="space-y-5">
         <Suspense fallback={null}>
           <NextField searchParams={searchParams} />
         </Suspense>
         <AuthField id="email" label="Email" name="email" type="email" required autoComplete="email" />
-        <div>
-          <AuthField
-            id="password"
-            label="Password"
-            name="password"
-            type="password"
-            required
-            autoComplete="current-password"
-          />
-          <p className="mt-2 text-right text-sm">
-            <AuthLink href="/forgot-password">Forgot password?</AuthLink>
-          </p>
-        </div>
+        <AuthField
+          id="password"
+          label="Password"
+          name="password"
+          type="password"
+          required
+          autoComplete="current-password"
+          labelAction={<AuthLink href="/forgot-password">Forgot password?</AuthLink>}
+        />
         <SubmitButton pendingLabel="Signing in…">Sign in</SubmitButton>
       </form>
-    </AuthCard>
+    </AuthPage>
   );
 }
 

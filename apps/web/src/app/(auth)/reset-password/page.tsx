@@ -1,7 +1,10 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
-import { AuthCard, AuthField, AuthMessage } from "../_components/auth-ui";
+import { AuthField, AuthMessage, AuthPage } from "../_components/auth-ui";
 import { SubmitButton } from "../_components/submit-button";
 import { resetPasswordAction } from "./actions";
+
+export const metadata: Metadata = { title: "Choose a new password" };
 
 // Reached from the reset email: /callback signs the person in, then sends them here.
 async function Feedback({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
@@ -11,11 +14,15 @@ async function Feedback({ searchParams }: { searchParams: Promise<{ error?: stri
 
 export default function ResetPasswordPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   return (
-    <AuthCard title="Choose a new password" subtitle="Pick something you don't use on other sites.">
+    <AuthPage
+      title="Choose a new password"
+      intro="Pick something you don't use on other sites. You'll stay signed in on this device."
+    >
+      <h2 className="sr-only">New password</h2>
       <Suspense fallback={null}>
         <Feedback searchParams={searchParams} />
       </Suspense>
-      <form action={resetPasswordAction} className="mt-6 space-y-5">
+      <form action={resetPasswordAction} className="space-y-5">
         <AuthField
           id="password"
           label="New password"
@@ -37,6 +44,6 @@ export default function ResetPasswordPage({ searchParams }: { searchParams: Prom
         />
         <SubmitButton pendingLabel="Saving…">Save new password</SubmitButton>
       </form>
-    </AuthCard>
+    </AuthPage>
   );
 }

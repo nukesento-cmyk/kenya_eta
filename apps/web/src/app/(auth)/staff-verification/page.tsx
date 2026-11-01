@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getStaffRole } from "@/lib/permissions";
 import { StaffMfa } from "@/components/staff-mfa";
+import { AuthPage } from "../_components/auth-ui";
 
 async function Gate() {
   await connection();
@@ -15,15 +16,14 @@ async function Gate() {
 
 export default function StaffVerificationPage() {
   return (
-    <div>
-      <h1 className="text-2xl font-semibold">Staff verification</h1>
-      <p className="mt-2 text-sm text-[var(--color-muted-fg)]">
-        Staff accounts need a code from an authenticator app (Google Authenticator,
-        1Password, Authy…) every time you sign in.
-      </p>
-      <Suspense fallback={<p className="mt-6 text-sm">Loading…</p>}>
+    <AuthPage
+      title="Staff verification"
+      intro="Staff accounts need a code from an authenticator app (Google Authenticator, 1Password, Authy…) every time you sign in."
+      aside={null}
+    >
+      <Suspense fallback={<p className="text-sm">Loading…</p>}>
         <Gate />
       </Suspense>
-    </div>
+    </AuthPage>
   );
 }

@@ -1,29 +1,23 @@
 import type { Metadata } from "next";
-import { getActiveBrand } from "@/lib/brand-resolver";
-import Link from "next/link";
+import { Suspense } from "react";
+import { PublicHeader } from "@/components/public-header";
 
 // Private or account pages: keep them out of search results.
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
-export default function AuthLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  const { config } = getActiveBrand();
+// Same shell as the marketing pages (site header; the footer comes from the
+// root layout), so signing in feels like part of the site, not a separate app.
+function HeaderPlaceholder() {
+  return <div aria-hidden="true" className="sticky top-0 z-40 h-[4.5rem] sm:h-20 print:hidden" />;
+}
+
+export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen flex flex-col">
-      <header>
-        <div className="max-w-6xl mx-auto px-4 py-4">
-          <Link href="/" className="flex items-center gap-2">
-            <img src={config.logoUrl} alt={config.displayName} className="h-8" />
-            <span className="font-semibold text-lg">{config.displayName}</span>
-          </Link>
-        </div>
-      </header>
-      <main className="flex-1 flex items-center justify-center px-4 py-16">
-        <div className="w-full max-w-md">{children}</div>
-      </main>
+    <div className="flex min-h-screen flex-col">
+      <Suspense fallback={<HeaderPlaceholder />}>
+        <PublicHeader />
+      </Suspense>
+      <main className="flex-1">{children}</main>
     </div>
   );
 }

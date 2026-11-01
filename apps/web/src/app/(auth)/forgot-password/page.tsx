@@ -1,7 +1,10 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
-import { AuthCard, AuthField, AuthLink, AuthMessage } from "../_components/auth-ui";
+import { AuthField, AuthLink, AuthMessage, AuthPage } from "../_components/auth-ui";
 import { SubmitButton } from "../_components/submit-button";
 import { forgotPasswordAction } from "./actions";
+
+export const metadata: Metadata = { title: "Reset your password" };
 
 // The form is built ahead of time; only the message after sending depends on
 // the address (?message= / ?error=), so it's read inside Suspense.
@@ -16,22 +19,23 @@ export default function ForgotPasswordPage({
   searchParams: Promise<{ message?: string; error?: string }>;
 }) {
   return (
-    <AuthCard
-      title="Reset password"
-      subtitle="Enter your email and we'll send you a reset link."
-      footer={
+    <AuthPage
+      title="Reset your password"
+      intro="Enter the email you signed up with and we'll send you a link to choose a new password."
+      cardFooter={
         <>
           Remembered it? <AuthLink href="/sign-in">Back to sign in</AuthLink>
         </>
       }
     >
+      <h2 className="sr-only">Send a reset link</h2>
       <Suspense fallback={null}>
         <Feedback searchParams={searchParams} />
       </Suspense>
-      <form action={forgotPasswordAction} className="mt-6 space-y-5">
+      <form action={forgotPasswordAction} className="space-y-5">
         <AuthField id="email" label="Email" name="email" type="email" required autoComplete="email" />
         <SubmitButton pendingLabel="Sending…">Send reset link</SubmitButton>
       </form>
-    </AuthCard>
+    </AuthPage>
   );
 }
