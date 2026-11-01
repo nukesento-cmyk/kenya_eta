@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
 import { auditLogs, themeSettings } from "@etahelp/db";
 import { db } from "@/lib/db";
+import { withDbDeadline } from "@/lib/db-deadline";
 import { getActiveBrand } from "@/lib/brand-resolver";
 import {
   FALLBACK_MUTED_FOREGROUND,
@@ -36,11 +37,14 @@ export async function getThemeColors(): Promise<ThemeColors> {
 
   const defaults = defaultThemeColors();
   try {
-    const [row] = await db
-      .select({ colors: themeSettings.colors })
-      .from(themeSettings)
-      .where(eq(themeSettings.brandSlug, getActiveBrand().slug))
-      .limit(1);
+    const [row] = await withDbDeadline(
+      db
+        .select({ colors: themeSettings.colors })
+        .from(themeSettings)
+        .where(eq(themeSettings.brandSlug, getActiveBrand().slug))
+        .limit(1),
+      "theme colours",
+    );
     if (!row) return defaults;
     const merged = { ...defaults };
     for (const t of THEME_TOKENS) {

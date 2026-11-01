@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
 import { auditLogs, themeSettings } from "@etahelp/db";
 import { db } from "@/lib/db";
+import { withDbDeadline } from "@/lib/db-deadline";
 import { getActiveBrand } from "@/lib/brand-resolver";
 import { THEME_CACHE_TAG } from "./theme";
 import { LOGO_MAX_BYTES, detectLogoType, unsafeSvgReason } from "./logo-file";
@@ -20,11 +21,14 @@ export async function getSiteLogoUrl(): Promise<string | null> {
   cacheTag(THEME_CACHE_TAG);
   cacheLife("hours");
   try {
-    const [row] = await db
-      .select({ updatedAt: themeSettings.logoUpdatedAt, type: themeSettings.logoType })
-      .from(themeSettings)
-      .where(eq(themeSettings.brandSlug, getActiveBrand().slug))
-      .limit(1);
+    const [row] = await withDbDeadline(
+      db
+        .select({ updatedAt: themeSettings.logoUpdatedAt, type: themeSettings.logoType })
+        .from(themeSettings)
+        .where(eq(themeSettings.brandSlug, getActiveBrand().slug))
+        .limit(1),
+      "site logo",
+    );
     if (!row?.type || !row.updatedAt) return null;
     return `/brand-logo?v=${row.updatedAt.getTime().toString(36)}`;
   } catch {

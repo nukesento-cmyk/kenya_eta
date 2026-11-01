@@ -2,6 +2,7 @@ import { inArray } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
 import { appSettings, auditLogs } from "@etahelp/db";
 import { db } from "@/lib/db";
+import { withDbDeadline } from "@/lib/db-deadline";
 import { getActiveBrand } from "@/lib/brand-resolver";
 import {
   EMAIL_SETTINGS,
@@ -39,7 +40,10 @@ export async function getEmailSettings() {
   "use cache";
   cacheTag(EMAIL_SETTINGS_CACHE_TAG);
   cacheLife("hours");
-  return (await getEmailSettingsDetail()).values;
+  const saved = await withDbDeadline(loadSaved(), "email settings").catch(
+    (): Record<string, string> => ({}),
+  );
+  return resolveEmailSettings(saved, process.env, getActiveBrand().config.supportEmail).values;
 }
 
 export class EmailSettingsError extends Error {}
