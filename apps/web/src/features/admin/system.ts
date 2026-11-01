@@ -23,7 +23,13 @@ export async function databaseIsUp() {
   try {
     await db.execute(sql`select 1`);
     return true;
-  } catch {
+  } catch (err) {
+    // Logged (never returned) so hosting logs show why: e.g. 28P01 = wrong
+    // password, ENOTFOUND = wrong host, ETIMEDOUT/CONNECT_TIMEOUT = network.
+    // Connection strings are stripped from the message.
+    const e = err as { code?: string; message?: string; cause?: { code?: string; message?: string } };
+    const clean = (m?: string) => (m ?? "").replace(/postgres(ql)?:\/\/\S+/gi, "<database url>").slice(0, 200);
+    console.error("[health] database check failed:", e.cause?.code ?? e.code ?? "unknown", clean(e.cause?.message ?? e.message));
     return false;
   }
 }
